@@ -1666,6 +1666,7 @@
   ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* Zero, e não 0.01ms: qualquer duração faria até margens e espaços mudarem um quadro depois. */
+    transition-duration: 0s !important;
   }
 }

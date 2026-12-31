@@ -61,6 +61,61 @@ describe('desafios', () => {
     }
   })
 
+  const golpes = REVISAO.filter((c) => c.tema).map((c) => [c.id, c] as const)
+
+  it('a revisão tem 3 cartões de cada golpe, misturados e com posições novas', () => {
+    const temas = golpes.map(([, c]) => c.tema)
+    for (const t of ['duplo', 'triplo', 'cravada', 'espeto']) expect(temas.filter((x) => x === t).length, t).toBe(3)
+    temas.forEach((t, i) => expect(t).not.toBe(temas[i + 1]))
+    const usadas = EXERCICIOS.map((e) => e.fen.split(' ')[0])
+    for (const [id, c] of golpes) expect(usadas, id).not.toContain(c.fen.split(' ')[0])
+  })
+
+  it.each(golpes)('%s: o golpe acontece mesmo no tabuleiro', (id, c) => {
+    const VALOR: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 }
+    const aluno = criarJogo(c.fen).turn()
+    const pontos = (fen: string) =>
+      criarJogo(fen)
+        .board()
+        .flat()
+        .reduce((s, p) => (p && p.type !== 'k' ? s + (p.color === aluno ? 1 : -1) * VALOR[p.type] : s), 0)
+    const lance = jogar(c.fen, c.solucao[0])
+    const depois = criarJogo(lance.after)
+
+    if (c.tema === 'duplo' || c.tema === 'triplo') {
+      const alvos = depois
+        .board()
+        .flat()
+        .filter((p) => p && p.color !== aluno && VALOR[p.type] >= 3 && depois.attackers(p.square, aluno).includes(lance.to))
+      expect(alvos.length).toBe(c.tema === 'duplo' ? 2 : 3)
+    }
+    if (c.tema === 'espeto') expect(depois.isCheck()).toBe(true)
+    if (id === 'rev-cravada-cavalo') {
+      // Única cravada em que não se ganha nada na hora: o cavalo fica sem lances, e só com esse lance.
+      const prende = criarJogo(c.fen)
+        .moves({ verbose: true })
+        .filter((l) => !criarJogo(l.after).moves({ square: 'c6', verbose: true }).length)
+      expect(prende.map(uci)).toEqual(c.solucao)
+      return
+    }
+    // Contra qualquer resposta, o aluno sai no lucro, já descontada a troca que vier depois, e termina melhor.
+    const troca = (fen: string, casa: string) =>
+      criarJogo(fen).moves({ verbose: true }).filter((x) => x.captured && x.to === casa).map((x) => pontos(x.after))
+    const meta = Math.max(pontos(c.fen), 0) + 1
+    for (const r of depois.moves({ verbose: true })) {
+      const ganha = criarJogo(r.after)
+        .moves({ verbose: true })
+        .filter((l) => l.captured && pontos(l.after) >= meta)
+        .some((l) =>
+          criarJogo(l.after)
+            .moves({ verbose: true })
+            .filter((x) => x.captured)
+            .every((x) => Math.max(pontos(x.after), ...troca(x.after, x.to)) >= meta),
+        )
+      expect(ganha, r.san).toBe(true)
+    }
+  })
+
   it('a escada da lição 4 termina em mate', () => {
     const d = desafios.find((x) => x.id === 'licao-escada')!
     let fen = d.fen

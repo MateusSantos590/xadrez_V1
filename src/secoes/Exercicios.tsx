@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { Desafio } from '../componentes/Desafio'
 import { Cabeca, voltarAoTitulo } from '../componentes/Mesa'
 import { EXERCICIOS, TEMAS, type Tema } from '../dados/exercicios'
-import { REVISAO } from '../dados/revisao'
+import { REVISAO, type Cartao } from '../dados/revisao'
 import { useAoAbrir } from '../estado/aba'
 import { concluir, registrarRevisao, useProgresso, type Progresso } from '../estado/progresso'
 import { MENU } from './abas'
@@ -157,7 +157,13 @@ export function Exercicios() {
 }
 
 const POR_SESSAO = 5
-const vencidos = (p: Progresso, agora: number) => REVISAO.filter((c) => (p.revisao[c.id]?.proxima ?? 0) <= agora)
+
+/** Cartões à espera. Os golpes que a pessoa já praticou nos exercícios vêm primeiro. */
+function vencidos(p: Progresso, agora: number) {
+  const praticados = TEMAS.filter((t) => t.exercicios.some((e) => p.exercicios.includes(e.id))).map((t) => t.id)
+  const vez = (c: Cartao) => (c.tema && praticados.includes(c.tema) ? 0 : 1)
+  return REVISAO.filter((c) => (p.revisao[c.id]?.proxima ?? 0) <= agora).sort((a, b) => vez(a) - vez(b))
+}
 
 /** Revisão espaçada: o que você erra volta logo; o que você acerta demora mais para voltar. */
 function Revisao() {
@@ -225,8 +231,9 @@ function Revisao() {
               {fila ? 'Revisão feita!' : 'Revisão rápida'}
             </h2>
             <p className="mt-2">
-              São cartões de 1 lance sobre peças e aberturas. O que você acerta de primeira volta amanhã, depois em 3 dias e em
-              uma semana. O que você erra volta logo.
+              São cartões de 1 lance sobre peças, aberturas e golpes: duplo, triplo, cravada e espeto. Os golpes que você já
+              praticou vêm primeiro. O que você acerta de primeira volta amanhã, depois em 3 dias e em uma semana. O que você erra
+              volta logo.
             </p>
             <p className="mt-2 font-semibold text-texto">
               {paraHoje.length === 0

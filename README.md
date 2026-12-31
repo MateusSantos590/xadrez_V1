@@ -10,7 +10,7 @@ Cada item abaixo é uma aba com endereço próprio (`#jogar`, `#pecas`, `#licoes
 - **Jogar**: partida contra o computador (Fácil e Médio), com dica explicada, desfazer, virar tabuleiro, capturas, barra de vantagem e lista de lances em português. Tocar em um lance da lista mostra aquela posição, sem mexer na partida. No fim, "Rever meus erros" mostra até três lances que custaram caro, o que era melhor e por quê, e deixa jogar de novo a partir dali. A partida em andamento volta depois de recarregar.
 - **Aprender as peças**: 6 peças e 3 lances especiais (roque, promoção, en passant), cada um com tabuleiro interativo.
 - **Lições**: trilha de 6 lições. Cada tela traz uma ideia e pede uma ação no tabuleiro.
-- **Exercícios**: 35 posições em 8 temas (capturas, abertura, xeque-mate em 1 e em 2, ataque duplo, ataque triplo, cravada e espeto), com dica progressiva. Ao lado, uma revisão espaçada com 12 cartões de 1 lance.
+- **Exercícios**: 35 posições em 8 temas (capturas, abertura, xeque-mate em 1 e em 2, ataque duplo, ataque triplo, cravada e espeto), com dica progressiva. Ao lado, uma revisão espaçada com 24 cartões de 1 lance sobre peças, aberturas e golpes. Os golpes já praticados vêm primeiro.
 - **Dicas**: 6 ideias curtas com exemplo no tabuleiro.
 - **Seu passeio do cavalo**, no início: o progresso desenhado como um cavalo que visita as 64 casas.
 

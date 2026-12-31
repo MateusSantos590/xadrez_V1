@@ -473,6 +473,19 @@ async function temaNoCelular() {
     if (r.topo < 60 - 1 || r.pe > 844 - 60) cortados.push(`${t.curto} ${Math.round(r.topo)}–${Math.round(r.pe)}`)
   }
   conferir(!cortados.length, `no celular, o tema abre com enunciado e tabuleiro inteiros na tela ${cortados.join(', ')}`)
+  // Quem pede menos movimento no aparelho precisa ver o título do cartão inteiro, sem ficar sob o cabeçalho.
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await p.evaluate(() => scrollTo(0, 0))
+  await p
+    .locator('#exercicios')
+    .getByRole('button', { name: /^Revisão rápida/ })
+    .click()
+  await p.getByRole('button', { name: 'Revisar agora' }).click()
+  await p.waitForTimeout(150)
+  const [titulo, cabeca] = await p.evaluate(() =>
+    ['#revisao h2', 'header'].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [r.top, r.bottom]),
+  )
+  conferir(titulo[0] >= cabeca[1], `no celular, o cartão abre com o título abaixo do cabeçalho (${Math.round(titulo[0])}px)`)
   await p.context().close()
 }
 
@@ -496,9 +509,45 @@ async function revisao() {
   conferir(
     (await cartoes.getByText('Revisão feita!').isVisible()) &&
       Object.keys(revisao).length === 5 &&
-      (await cartoes.getByText('7 cartões esperam').isVisible()),
+      (await cartoes.getByText(`${REVISAO.length - 5} cartões esperam`).isVisible()),
     'revisão: cartão com dica volta no fim, os certos só voltam amanhã',
   )
+  await p.context().close()
+}
+
+/** Quem praticou um golpe o encontra primeiro na revisão. Erra e depois acerta cada cartão. */
+async function revisaoDosGolpes(parte) {
+  const golpes = REVISAO.filter((c) => c.tema)
+  const daVez = golpes.slice(4 * parte, 4 * parte + 4)
+  const depois = { caixa: 1, proxima: Date.now() + 9e7 }
+  const revisao = Object.fromEntries(golpes.filter((c) => !daVez.includes(c)).map((c) => [c.id, depois]))
+  const praticados = TEMAS.filter((t) => daVez.some((c) => c.tema === t.id)).map((t) => t.exercicios[0].id)
+  const p = await abrir({
+    aba: 'exercicios',
+    viewport: parte === 1 ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+    salvo: { 'xadrez-facil:v1': { exercicios: praticados, revisao } },
+  })
+  await p.getByRole('button', { name: /^Revisão rápida/ }).click()
+  await p.getByRole('button', { name: 'Revisar agora' }).click()
+  const area = p.locator('#revisao')
+  for (const c of daVez) {
+    await area
+      .getByText(
+        c.instrucao
+          .replace(/\[\[.*/, '')
+          .trim()
+          .slice(0, 40),
+      )
+      .waitFor()
+    const [errado, porque] = Object.entries(c.erros ?? {})[0] ?? ['a2a3', c.erroGeral]
+    await lancar(area, errado)
+    await area.locator('.balao[data-tom="erro"]', { hasText: porque.slice(0, 30) }).waitFor()
+    await area.locator('[data-marca="dica"]').waitFor()
+    await lancar(area, c.solucao[0])
+    await area.locator('.balao[data-tom="certo"]', { hasText: c.acerto.replace(/\[\[.*/, '').slice(0, 20) }).waitFor()
+    await area.getByRole('button', { name: /volta no fim/ }).click()
+    conferir(true, `${c.id}: vem primeiro, explica o erro e aceita a solução`)
+  }
   await p.context().close()
 }
 
@@ -628,7 +677,13 @@ try {
     conferir(algum('dicaNoXeque'), 'em xeque, a dica aparece junto do aviso')
     conferir(algum('promocao'), 'promoveu um peão em uma partida')
   }
+  const golpe1 = () => revisaoDosGolpes(0)
+  const golpe2 = () => revisaoDosGolpes(1)
+  const golpe3 = () => revisaoDosGolpes(2)
   const cenas = [
+    golpe1,
+    golpe2,
+    golpe3,
     controlesDaPartida,
     menu,
     revisaoDaPartida,
