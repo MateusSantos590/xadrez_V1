@@ -1,3 +1,4 @@
+import { ArrowRight, Check, Layers } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Desafio } from '../componentes/Desafio'
 import { Barra, voltarAoTitulo } from '../componentes/Mesa'
@@ -22,19 +23,23 @@ export function Exercicios() {
   }
 
   return (
-    <section id="exercicios" className="faixa bg-mata" style={{ '--fundo-ficha': 'var(--color-mata)' } as React.CSSProperties} aria-labelledby="t-exercicios">
+    <section id="exercicios" className="faixa faixa-mata" aria-labelledby="t-exercicios">
       <div className="miolo">
-        <h2 id="t-exercicios">Exercícios</h2>
-        <p className="mt-4 max-w-[62ch]">
-          É aqui que o xadrez entra na cabeça. Posições curtas, resposta na hora e ajuda quando precisar.
-        </p>
-        <div className="mt-6 max-w-2xl">
-          <p className="mb-2 font-medium text-texto">
-            {resolvidos} de {EXERCICIOS.length} resolvidos
-          </p>
-          <Barra feitas={resolvidos} total={EXERCICIOS.length} rotulo="Exercícios resolvidos" />
+        <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
+          <div>
+            <h2 id="t-exercicios">Exercícios</h2>
+            <p className="chamada">
+              Posições curtas, com resposta na hora. Se travar, a dica ajuda aos poucos: a peça, a casa e a solução.
+            </p>
+          </div>
+          <div className="w-full max-w-xs">
+            <p className="mb-2 font-medium text-texto">
+              {resolvidos} de {EXERCICIOS.length} resolvidos
+            </p>
+            <Barra feitas={resolvidos} total={EXERCICIOS.length} rotulo="Exercícios resolvidos" />
+          </div>
         </div>
-        <ol className="trilha mt-6 mb-10 max-sm:grid max-sm:grid-cols-4">
+        <ol className="mt-9 mb-7 grid grid-cols-4 gap-2 sm:grid-cols-8">
           {EXERCICIOS.map((e, n) => {
             const ok = feitos.includes(e.id)
             return (
@@ -49,7 +54,7 @@ export function Exercicios() {
                   title={e.titulo}
                   onClick={() => abrir(n)}
                 >
-                  {n + 1}
+                  {ok ? <Check aria-hidden /> : n + 1}
                 </button>
               </li>
             )
@@ -70,10 +75,11 @@ export function Exercicios() {
           acoes={
             <button
               type="button"
-              className={`botao ${agora ? 'botao-verde' : 'acao'}`}
+              className={`botao ${agora ? 'botao-verde' : ''}`}
               onClick={() => abrir((i + 1) % EXERCICIOS.length)}
             >
-              Próximo exercício
+              Próximo
+              <ArrowRight aria-hidden />
             </button>
           }
         />
@@ -112,7 +118,7 @@ function Revisao() {
   }
 
   return (
-    <div className="mt-16 rounded-3xl bg-mata-clara p-5 sm:p-8" style={{ containerType: 'normal' }}>
+    <div id="revisao" className={cartao ? 'mt-16' : 'mt-16 border-t border-white/15 pt-10'}>
       {cartao ? (
         <Desafio
           key={`${cartao.id}-${rodada}`}
@@ -131,8 +137,17 @@ function Revisao() {
             setResolvido(limpo)
           }}
           acoes={
-            <button type="button" className={`botao ${resolvido === null ? 'acao' : 'botao-verde'}`} disabled={resolvido === null} onClick={seguir}>
-              {resolvido === false ? 'Próximo (este volta no fim)' : resolvido && fila!.length === 1 ? 'Terminar revisão' : 'Próximo cartão'}
+            <button
+              type="button"
+              className={`botao ${resolvido === null ? '' : 'botao-verde'}`}
+              disabled={resolvido === null}
+              onClick={seguir}
+            >
+              {resolvido === false
+                ? 'Próximo (este volta no fim)'
+                : resolvido && fila!.length === 1
+                  ? 'Terminar revisão'
+                  : 'Próximo cartão'}
             </button>
           }
         />
@@ -143,8 +158,8 @@ function Revisao() {
               {fila ? 'Revisão feita!' : 'Revisão rápida'}
             </h3>
             <p className="mt-2">
-              Cartões de 1 lance sobre peças e aberturas. Acertou de primeira, o cartão só volta amanhã, depois em 3 dias, depois
-              em uma semana. Errou, ele volta logo.
+              São cartões de 1 lance sobre peças e aberturas. O que você acerta de primeira volta amanhã, depois em 3 dias e em
+              uma semana. O que você erra volta logo.
             </p>
             <p className="mt-2 font-semibold text-texto">
               {paraHoje.length === 0
@@ -153,6 +168,7 @@ function Revisao() {
             </p>
           </div>
           <button type="button" className="botao botao-verde botao-grande" onClick={comecar}>
+            <Layers aria-hidden />
             {fila ? 'Fazer mais uma rodada' : 'Revisar agora'}
           </button>
         </div>

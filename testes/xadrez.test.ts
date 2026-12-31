@@ -1,13 +1,23 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { interpretar, proximaRevisao, resumo } from '../src/estado/progresso'
-import { emPerigo, porQueEBom, porQueEIlegal, porQueNaoEMate } from '../src/xadrez/explicar'
+import { PASSEIO } from '../src/dados/passeio'
+import { validarPartida } from '../src/estado/partida'
+import { interpretar, proximaAtividade, proximaRevisao, resumo } from '../src/estado/progresso'
+import { emPerigo, explicarMomento, porQueEBom, porQueEIlegal, porQueNaoEMate } from '../src/xadrez/explicar'
 import { escolherLance, melhorLance } from '../src/xadrez/motor'
-import { criarJogo, descreverLance, placar, sanPt, verificarFim } from '../src/xadrez/regras'
+import { atender } from '../src/xadrez/pedidos'
+import { FEN_INICIAL, criarJogo, descreverLance, placar, sanPt, verificarFim } from '../src/xadrez/regras'
 
 describe('regras', () => {
   it('traduz a notação', () => {
     expect(['Nf3', 'Rxe5', 'Qh7#', 'Kd2', 'Bb5+', 'e8=Q', 'O-O', 'exd5'].map(sanPt)).toEqual([
-      'Cf3', 'Txe5', 'Dh7#', 'Rd2', 'Bb5+', 'e8=D', 'O-O', 'exd5',
+      'Cf3',
+      'Txe5',
+      'Dh7#',
+      'Rd2',
+      'Bb5+',
+      'e8=D',
+      'O-O',
+      'exd5',
     ])
   })
   it('descreve en passant, roque e promoção', () => {
@@ -50,11 +60,63 @@ describe('computador', () => {
 
   it('a dica acha mate em 2 e explica o motivo', () => {
     const j = criarJogo('8/4k3/R7/8/8/8/1R6/6K1 w - - 0 1')
-    expect(melhorLance(j)?.san).toBe('Rb7+')
+    expect(melhorLance(j)).toBe('Rb7+')
     const solta = criarJogo('4k3/ppp2ppp/8/3n4/4P3/8/PPP2PPP/4K3 w - - 0 1')
-    const l = melhorLance(solta)!
-    expect(l.san).toBe('exd5')
-    expect(porQueEBom(solta, l)).toBe('Captura o cavalo, que estava sem proteção. São 3 pontos de graça.')
+    expect(melhorLance(solta)).toBe('exd5')
+    expect(porQueEBom(solta, criarJogo(solta.fen()).move('exd5'))).toBe(
+      'Captura o cavalo, que estava sem proteção. São 3 pontos de graça.',
+    )
+  })
+})
+
+describe('revisão da partida', () => {
+  beforeAll(() => void vi.spyOn(performance, 'now').mockReturnValue(0))
+  afterAll(() => void vi.restoreAllMocks())
+  const rever = (humano: 'w' | 'b', lances: string[]) => atender({ tipo: 'rever', humano, inicio: FEN_INICIAL, lances })
+
+  it('acha o mate que passou e a dama entregue, só nos lances do aluno', { timeout: 60_000 }, () => {
+    const mate = ['e4', 'e5', 'Bc4', 'a6', 'Qf3', 'h6', 'a3', 'b6', 'Qxf7#']
+    expect(rever('w', mate)).toMatchObject([{ antes: 6, jogado: 'a3', melhor: 'Qxf7#' }])
+    const dama = ['e4', 'e5', 'Qh5', 'Nc6', 'Qxe5+', 'Nxe5']
+    expect(rever('w', dama)).toMatchObject([{ antes: 4, jogado: 'Qxe5+' }])
+    expect(rever('b', dama)).toEqual([])
+  })
+  it('explica o problema e o lance melhor', () => {
+    const j = criarJogo()
+    for (const l of ['e4', 'e5', 'Bc4', 'a6', 'Qf3', 'h6']) j.move(l)
+    expect(explicarMomento(j.fen(), 'a3', 'Qxf7#').problema).toContain('xeque-mate aqui')
+    expect(explicarMomento(j.fen(), 'Qf5', 'Qxf7#').melhor.to).toBe('f7')
+    const k = criarJogo()
+    for (const l of ['e4', 'e5', 'Qh5', 'Nc6']) k.move(l)
+    expect(explicarMomento(k.fen(), 'Qxe5+', 'Bc4').problema).toBe('Em e5, sua dama pode ser capturada por um cavalo.')
+  })
+})
+
+describe('passeio do cavalo', () => {
+  it('visita as 64 casas uma vez cada, sempre em L, e volta ao começo', () => {
+    expect(new Set(PASSEIO).size).toBe(64)
+    PASSEIO.forEach((de, i) => {
+      const para = PASSEIO[(i + 1) % 64]
+      const passo = [Math.abs((de % 8) - (para % 8)), Math.abs((de >> 3) - (para >> 3))].sort()
+      expect(passo).toEqual([1, 2])
+    })
+  })
+})
+
+describe('partida salva', () => {
+  it('só volta se puder ser refeita lance a lance e ainda não acabou', () => {
+    const boa = { humano: 'w', nivel: 'facil', lances: ['e4', 'e5'] }
+    expect(validarPartida(boa)).toEqual(boa)
+    const ruins = [
+      null,
+      'e4',
+      { ...boa, humano: 'x' },
+      { ...boa, nivel: 'impossível' },
+      { ...boa, lances: ['e4', 'e4'] },
+      { ...boa, lances: Array(601).fill('Nf3') },
+      { ...boa, lances: ['f3', 'e5', 'g4', 'Qh4#'] },
+    ]
+    for (const r of ruins) expect(validarPartida(r)).toBeNull()
   })
 })
 
@@ -77,11 +139,26 @@ describe('explicações', () => {
 
 describe('progresso', () => {
   it('aguenta dados estragados', () => {
-    for (const lixo of [null, '', 'null', '{', '[]', '{"pecas":3,"revisao":{"x":null}}'])
-      expect(interpretar(lixo)).toEqual({ pecas: [], licoes: [], exercicios: [], revisao: {} })
+    const lixos = [
+      null,
+      '',
+      7,
+      [],
+      { pecas: 3, revisao: { 'rev-torre': null } },
+      { revisao: { 'rev-torre': { caixa: 99, proxima: 1 } } },
+    ]
+    for (const lixo of lixos) expect(interpretar(lixo)).toEqual({ pecas: [], licoes: [], exercicios: [], revisao: {} })
   })
   it('conta só atividades que existem', () => {
-    expect(resumo(interpretar('{"pecas":["rei","inventada"],"exercicios":["mate-escada"]}')).feitas).toBe(2)
+    const p = interpretar({ pecas: ['rei', 'rei', 'inventada'], exercicios: ['mate-escada'] })
+    expect(p.pecas).toEqual(['rei'])
+    expect(resumo(p).feitas).toBe(2)
+    expect(proximaAtividade(p)?.nome).toBe('Dama')
+  })
+  it('não deixa um arquivo salvo mexer no protótipo dos objetos', () => {
+    const p = interpretar(JSON.parse('{"revisao":{"__proto__":{"caixa":1,"proxima":1},"constructor":{"caixa":1,"proxima":1}}}'))
+    expect(Object.keys(p.revisao)).toEqual([])
+    expect(({} as { caixa?: number }).caixa).toBeUndefined()
   })
   it('espaça os acertos e recomeça no erro', () => {
     const dia = 86_400_000

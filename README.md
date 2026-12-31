@@ -1,14 +1,15 @@
 # Xadrez Fácil
 
-Site em português que ensina xadrez a quem nunca jogou, do zero à primeira partida completa. Tudo roda no navegador, sem cadastro e sem servidor.
+Site em português que ensina xadrez a quem nunca jogou, das regras à primeira partida completa. Roda inteiro no navegador, sem cadastro e sem servidor.
 
 ## O que tem
 
-- **Jogar**: partida completa contra o computador (Fácil e Médio), com dica explicada, desfazer, virar tabuleiro, capturas e lista de lances em português.
+- **Jogar**: partida contra o computador (Fácil e Médio), com dica explicada, desfazer, virar tabuleiro, capturas e lista de lances em português. No fim, "Rever meus erros" mostra até três lances que custaram caro, o que era melhor e por quê, e deixa jogar de novo a partir dali. A partida em andamento volta depois de recarregar.
 - **Aprender as peças**: 6 peças e 3 lances especiais (roque, promoção, en passant), cada um com tabuleiro interativo.
-- **Lições**: trilha de 6 lições, uma ideia por tela, sempre terminando em uma ação no tabuleiro.
-- **Exercícios**: 8 posições com dica progressiva, mais uma revisão espaçada com 12 cartões de 1 lance.
+- **Lições**: trilha de 6 lições. Cada tela traz uma ideia e pede uma ação no tabuleiro.
+- **Exercícios**: 8 posições com dica progressiva e uma revisão espaçada com 12 cartões de 1 lance.
 - **Dicas**: 6 ideias curtas com exemplo no tabuleiro.
+- **Seu passeio do cavalo**: o progresso desenhado como um cavalo que visita as 64 casas.
 
 ## Rodar
 
@@ -18,27 +19,41 @@ npm run dev      # desenvolvimento
 npm run build    # gera dist/index.html
 ```
 
-O build sai em **um único arquivo**, `dist/index.html`, com fontes e código embutidos. Abre com dois cliques e pode ser publicado em qualquer hospedagem de arquivos.
+O build sai em um único arquivo, `dist/index.html`, com fontes e código embutidos. Ele abre com dois cliques.
+
+## Publicar
+
+Envie a pasta `dist` para qualquer hospedagem de arquivos. Na Netlify e no Cloudflare Pages, os cabeçalhos de segurança vêm de `dist/_headers`. Na Vercel, vêm de `vercel.json`. Em outra hospedagem, copie os mesmos cabeçalhos para a configuração dela.
+
+`npm run build:embutido` gera `dist-embutido`, sem a política de segurança dentro da página. Use só em plataformas que já aplicam a própria política e colocam scripts delas no HTML.
+
+## Segurança e privacidade
+
+- A página pronta só executa o script e o estilo gerados no build, conferidos por hash (`Content-Security-Policy`). Qualquer outro script é bloqueado, e a página não consegue mandar dados para a internet.
+- Não há cookies, contas nem rastreadores. Progresso, partida e preferência de som ficam no `localStorage`.
+- O que está salvo é conferido antes de usar: ids desconhecidos são descartados e a partida só volta se puder ser refeita lance a lance.
+- `public/_headers` e `vercel.json` impedem que o site seja aberto dentro de outra página e desligam câmera, microfone e localização.
 
 ## Testar
 
 ```bash
-npm test                          # regras, motor e todas as posições das lições
+npm test                          # regras, motor, revisão, dados salvos e todas as posições
 npm run build && npm run test:e2e # usa o site no navegador, do primeiro clique ao xeque-mate
 ```
 
-O segundo precisa do Playwright: `npm i -D playwright && npx playwright install chromium`.
+O segundo também confere acessibilidade (axe-core, WCAG AA), bloqueio de scripts estranhos e telas de 320 a 1440 px. Precisa do Playwright: `npm i -D playwright && npx playwright install chromium`.
 
 ## Onde fica cada coisa
 
 | Pasta | O que guarda |
 | --- | --- |
-| `src/dados` | Textos, posições e soluções. **Para mudar ou criar lições e exercícios, mexa só aqui.** |
-| `src/xadrez` | `regras.ts` (ponte com o chess.js), `motor.ts` (o computador), `explicar.ts` (por que um lance é bom ou ruim) |
+| `src/dados` | Textos, posições e soluções. Para mudar ou criar lições e exercícios, mexa só aqui. |
+| `src/xadrez` | `regras.ts` (ponte com o chess.js), `motor.ts` (o computador), `explicar.ts` (por que um lance é bom ou ruim), `pensador.ts` (faz a conta fora da tela, para nada travar) |
 | `src/componentes` | `Tabuleiro.tsx`, usado no site inteiro, e as telas de tarefa montadas sobre ele |
 | `src/secoes` | Uma seção da página por arquivo |
-| `src/estado` | Progresso salvo (localStorage) e partida em andamento |
-| `scripts` | Gera a fonte de 18 desenhos com as peças Unicode |
+| `src/estado` | Progresso, partida em andamento e som |
+| `arte` | O pôster "Salto contínuo" e a ideia visual por trás dele |
+| `scripts` | Geram a fonte das peças e o pôster |
 
 ### Criar um exercício
 
@@ -46,4 +61,4 @@ Acrescente um item em `src/dados/exercicios.ts` com a posição (FEN), a soluç�
 
 ## Créditos
 
-Regras: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2). Letras: Rubik (OFL). Peças: DejaVu Sans (licença livre Bitstream Vera).
+Regras: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2). Letras: Gabarito e Inter (OFL). Ícones: [Lucide](https://lucide.dev) (ISC). Peças: DejaVu Sans (licença livre Bitstream Vera). Os textos das licenças estão em `src/fontes/LICENCAS.txt`.

@@ -7,12 +7,12 @@ export function Dicas() {
     <section id="dicas" className="faixa faixa-creme" aria-labelledby="t-dicas">
       <div className="miolo">
         <h2 id="t-dicas">Dicas de mestre</h2>
-        <p className="mt-4 max-w-[62ch]">Seis ideias para lembrar em toda partida. Leia uma por dia e tente usar no próximo jogo.</p>
-        <ul className="mt-10 grid gap-x-10 gap-y-12 sm:grid-cols-2 min-[64rem]:grid-cols-3">
+        <p className="chamada">Leia uma por dia e tente usar no próximo jogo.</p>
+        <ul className="mt-12 grid gap-x-14 gap-y-14 min-[70rem]:grid-cols-2">
           {DICAS.map((d) => (
-            <li key={d.titulo}>
-              {/* Só ilustração: o exemplo em texto logo abaixo diz o mesmo. */}
-              <div inert className="max-w-80">
+            <li key={d.titulo} className="grid items-start gap-x-7 gap-y-5 sm:grid-cols-[15.5rem_minmax(0,1fr)]">
+              {/* Só ilustração: o exemplo em texto ao lado diz o mesmo. */}
+              <div inert className="max-sm:max-w-64">
                 <Tabuleiro
                   fen={d.fen}
                   rotulo={d.titulo}
@@ -20,13 +20,15 @@ export function Dicas() {
                   setas={d.setas}
                 />
               </div>
-              <h3 className="mt-5">{d.titulo}</h3>
-              <p className="mt-2">
-                <Texto>{d.texto}</Texto>
-              </p>
-              <p className="mt-2 font-medium">
-                <Texto>{`Exemplo: ${d.exemplo.charAt(0).toLowerCase()}${d.exemplo.slice(1)}`}</Texto>
-              </p>
+              <div>
+                <h3 className="text-[1.45rem]!">{d.titulo}</h3>
+                <p className="mt-3">
+                  <Texto>{d.texto}</Texto>
+                </p>
+                <p className="mt-3 font-semibold">
+                  <Texto>{d.exemplo}</Texto>
+                </p>
+              </div>
             </li>
           ))}
         </ul>

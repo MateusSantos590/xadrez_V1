@@ -11,7 +11,10 @@ import { Rodape } from './secoes/Rodape'
 export function App() {
   return (
     <>
-      <a href="#conteudo" className="botao botao-verde sr-only! focus:not-sr-only! focus:fixed! focus:top-3 focus:left-3 focus:z-50">
+      <a
+        href="#conteudo"
+        className="botao botao-verde sr-only! focus:not-sr-only! focus:fixed! focus:top-3 focus:left-3 focus:z-50"
+      >
         Pular para o conteúdo
       </a>
       <Cabecalho />

@@ -1,5 +1,7 @@
+import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { Passo } from '../dados/tipos'
+import { tocar } from '../estado/som'
 import { criarJogo, sanPt, type Square } from '../xadrez/regras'
 import { Balao, Mesa } from './Mesa'
 import { Tabuleiro, type Marca } from './Tabuleiro'
@@ -39,7 +41,9 @@ export function PassoCasa({ passo, topo, acoes, onFeito }: Props<'casa'>) {
           onCasa={(c) => {
             if (certo) return
             setTocada(c)
-            if (passo.aceitas.includes(c)) onFeito()
+            const acertou = passo.aceitas.includes(c)
+            tocar(acertou ? 'acerto' : 'erro')
+            if (acertou) onFeito()
             else setErros((n) => n + 1)
           }}
         />
@@ -53,9 +57,9 @@ export function PassoCasa({ passo, topo, acoes, onFeito }: Props<'casa'>) {
                 ? passo.acerto
                 : `Você tocou em ${tocada}. ${passo.erro}${erros >= 2 ? ' A resposta está piscando no tabuleiro.' : ''}`}
           </Balao>
-          <div className="flex flex-wrap gap-3">{acoes}</div>
         </>
       }
+      acoes={acoes}
     />
   )
 }
@@ -66,7 +70,10 @@ export function PassoSequencia({ passo, topo, acoes, onFeito }: Props<'sequencia
   const posicoes = useMemo(() => {
     const jogo = criarJogo()
     const lances = passo.lances.map((l) => jogo.move(l.san))
-    return [{ fen: criarJogo().fen(), ultimo: null }, ...lances.map((l) => ({ fen: l.after, ultimo: { de: l.from, para: l.to } }))]
+    return [
+      { fen: criarJogo().fen(), ultimo: null },
+      ...lances.map((l) => ({ fen: l.after, ultimo: { de: l.from, para: l.to } })),
+    ]
   }, [passo])
   const total = passo.lances.length
   const ir = (novo: number) => {
@@ -100,25 +107,12 @@ export function PassoSequencia({ passo, topo, acoes, onFeito }: Props<'sequencia
               'Esta é a posição inicial. Toque em “Próximo lance” e acompanhe a ideia de cada um.'
             )}
           </Balao>
-          <div className="flex flex-wrap gap-3">
-            <button type="button" className="botao acao" disabled={n === 0} onClick={() => ir(n - 1)}>
-              Lance anterior
-            </button>
-            <button
-              type="button"
-              className={`botao ${n === total ? 'acao' : 'botao-verde'}`}
-              onClick={() => ir(n === total ? 0 : n + 1)}
-            >
-              {n === total ? 'Ver de novo' : 'Próximo lance'}
-            </button>
-            {acoes}
-          </div>
           <ol className="flex flex-wrap gap-1.5" aria-label="Lances da abertura">
             {passo.lances.map((l, i) => (
               <li key={i}>
                 <button
                   type="button"
-                  className="min-h-11 rounded-lg bg-black/20 px-3 font-medium text-texto hover:bg-black/40 aria-[current]:bg-amarelo aria-[current]:text-tinta"
+                  className="min-h-11 rounded-item bg-(--sutil) px-3 font-medium text-texto tabular-nums hover:bg-(--sutil-forte) aria-[current]:bg-amarelo aria-[current]:text-tinta"
                   aria-current={i === n - 1 ? 'step' : undefined}
                   onClick={() => ir(i + 1)}
                 >
@@ -128,6 +122,31 @@ export function PassoSequencia({ passo, topo, acoes, onFeito }: Props<'sequencia
               </li>
             ))}
           </ol>
+        </>
+      }
+      acoes={
+        <>
+          <button
+            type="button"
+            className="botao botao-icone"
+            aria-label="Lance anterior"
+            disabled={n === 0}
+            onClick={() => ir(n - 1)}
+          >
+            <ArrowLeft aria-hidden />
+          </button>
+          {n === total ? (
+            <button type="button" className="botao" onClick={() => ir(0)}>
+              <RotateCcw aria-hidden />
+              Ver de novo
+            </button>
+          ) : (
+            <button type="button" className="botao botao-verde" onClick={() => ir(n + 1)}>
+              Próximo lance
+              <ArrowRight aria-hidden />
+            </button>
+          )}
+          {acoes}
         </>
       }
     />

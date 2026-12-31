@@ -12,8 +12,8 @@ export const EXERCICIOS: Exercicio[] = [
     instrucao: 'É a sua vez, com as brancas. O cavalo preto está sem proteção. Capture-o com um peão.',
     objetivo: 'lance',
     solucao: ['e4d5'],
-    acerto: 'Isso! O peão capturou o cavalo na diagonal. Você ganhou 3 pontos sem perder nada.',
-    dicaPeca: 'Olhe para o peão branco em e4. Lembre: ele captura na diagonal.',
+    acerto: 'O peão capturou o cavalo na diagonal. Você ganhou 3 pontos sem perder nada.',
+    dicaPeca: 'Olhe para o peão branco em e4. Ele captura na diagonal.',
     dicaCasa: 'O cavalo está em d5, uma casa na diagonal do peão. Capture ali.',
     erros: {
       e4e5: 'O peão anda para a frente, mas captura só na diagonal. Avançando, você deixou o cavalo escapar.',
@@ -27,7 +27,7 @@ export const EXERCICIOS: Exercicio[] = [
     instrucao: 'Sua torre pode capturar o bispo ou o cavalo. Só uma das capturas é segura. Qual?',
     objetivo: 'lance',
     solucao: ['e4a4'],
-    acerto: 'Muito bem! Ninguém protegia o cavalo. Você ganhou 3 pontos e a torre continua segura.',
+    acerto: 'Ninguém protegia o cavalo. Você ganhou 3 pontos e a torre continua segura.',
     dicaPeca: 'A torre em e4 vai capturar. Antes, veja qual peça preta tem alguém protegendo.',
     dicaCasa: 'O bispo é protegido pelo peão de d6. O cavalo em a4 está sozinho: capture ali.',
     erros: {
@@ -70,7 +70,7 @@ export const EXERCICIOS: Exercicio[] = [
     instrucao: MATE + ' O bispo e a dama miram a mesma casa.',
     objetivo: 'mate',
     solucao: ['h5h7'],
-    acerto: 'Isso! A dama foi para h7. O rei não tem para onde fugir, e não pode capturá-la porque o bispo a protege.',
+    acerto: 'Xeque-mate! O rei não tem para onde fugir e também não pode capturar a dama, porque o bispo a protege.',
     dicaPeca: 'Use a dama de h5. O bispo de d3 vai protegê-la de longe.',
     dicaCasa: 'Capture o peão de h7 com a dama.',
     erros: {
@@ -100,7 +100,7 @@ export const EXERCICIOS: Exercicio[] = [
     instrucao: MATE + ' O rei está cercado pelas próprias peças, e só o cavalo pula por cima.',
     objetivo: 'mate',
     solucao: ['e5f7'],
-    acerto: 'Xeque-mate! O rei ficou sem ar, preso pelas próprias peças. Esse é o famoso mate sufocado.',
+    acerto: 'Xeque-mate! O rei ficou preso pelas próprias peças. Esse se chama mate sufocado.',
     dicaPeca: 'O cavalo de e5 é a única peça que consegue pular a parede de peões.',
     dicaCasa: 'Leve o cavalo para f7: dali ele alcança h8, onde está o rei.',
     erros: {
@@ -116,7 +116,7 @@ export const EXERCICIOS: Exercicio[] = [
     objetivo: 'lance',
     solucao: ['d5c7', 'e8d7', 'c7a8'],
     parcial: 'Garfo! O rei estava em xeque e precisou sair. Agora complete: capture a torre em a8.',
-    acerto: 'Excelente! Um lance atacou duas peças, e o rei só conseguiu salvar a si mesmo. Você ganhou uma torre.',
+    acerto: 'Um lance atacou duas peças e o rei só conseguiu salvar a si mesmo. Você ganhou uma torre.',
     dicaPeca: 'Use o cavalo. De qual casa ele alcança, ao mesmo tempo, o rei e a torre de a8?',
     dicaCasa: 'O cavalo vai para c7. De lá ele ataca e8 e a8.',
     erros: {

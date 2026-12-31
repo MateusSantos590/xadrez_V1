@@ -11,7 +11,7 @@ export const PECAS_LICOES: LicaoPeca[] = [
     dica: 'No começo, esconda o rei atrás dos peões. No fim, com poucas peças no tabuleiro, traga o rei para ajudar.',
     fen: '8/8/8/8/4K3/4p3/3p4/8 w - - 0 1',
     tarefa: 'Capture os dois peões pretos com o rei.',
-    conclusao: 'Isso! O rei é lento, mas alcança tudo o que está perto dele.',
+    conclusao: 'Pronto. O rei é lento, mas alcança tudo o que está encostado nele.',
   },
   {
     id: 'dama',
@@ -23,7 +23,7 @@ export const PECAS_LICOES: LicaoPeca[] = [
     dica: 'Não saia com a dama muito cedo: ela vira alvo e você perde tempo fugindo.',
     fen: '8/8/p5p1/8/8/3Q4/2p5/8 w - - 0 1',
     tarefa: 'Capture os três peões pretos com a dama.',
-    conclusao: 'Muito bem! A dama junta o movimento da torre com o do bispo.',
+    conclusao: 'Limpou o tabuleiro! A dama junta o movimento da torre com o do bispo.',
   },
   {
     id: 'torre',
@@ -35,7 +35,7 @@ export const PECAS_LICOES: LicaoPeca[] = [
     dica: 'Coluna é a fila de casas de baixo até em cima. Em uma coluna sem peões, a torre enxerga o tabuleiro inteiro.',
     fen: '8/3p3p/8/8/3R4/8/7p/8 w - - 0 1',
     tarefa: 'Capture os três peões pretos com a torre.',
-    conclusao: 'Isso! Para cima, para baixo e para os lados: a torre nunca anda na diagonal.',
+    conclusao: 'A torre vai para cima, para baixo e para os lados, nunca na diagonal.',
   },
   {
     id: 'bispo',
@@ -47,7 +47,7 @@ export const PECAS_LICOES: LicaoPeca[] = [
     dica: 'Guarde seus dois bispos se puder. Cada um cuida de uma cor de casa, e juntos eles cobrem o tabuleiro todo.',
     fen: '8/4p3/8/6p1/1p6/4B3/8/8 w - - 0 1',
     tarefa: 'Capture os três peões pretos com o bispo.',
-    conclusao: 'Perfeito! Repare: o bispo nunca saiu das casas da mesma cor.',
+    conclusao: 'Repare que o bispo nunca saiu das casas escuras. Ele passa a partida inteira em uma cor só.',
   },
   {
     id: 'cavalo',
@@ -58,8 +58,8 @@ export const PECAS_LICOES: LicaoPeca[] = [
     explicacaoValor: 'Vale o mesmo que um bispo e três vezes um peão.',
     dica: 'Cavalo na borda alcança poucas casas. No centro ele alcança oito.',
     fen: '8/6p1/4p3/3P1p2/2PNP3/3P4/8/8 w - - 0 1',
-    tarefa: 'O cavalo está cercado, mas ele pula! Capture os três peões pretos com ele.',
-    conclusao: 'Isso! Duas casas para um lado, uma para o outro, e ninguém bloqueia o cavalo.',
+    tarefa: 'O cavalo está cercado, só que ele pula. Capture os três peões pretos.',
+    conclusao: 'Duas casas para um lado, uma para o outro. Ninguém consegue bloquear o cavalo.',
   },
   {
     id: 'peao',
@@ -70,8 +70,8 @@ export const PECAS_LICOES: LicaoPeca[] = [
     explicacaoValor: 'É a peça de menor valor, mas pode virar dama se atravessar o tabuleiro.',
     dica: 'O peão nunca volta. Antes de avançar, pense se você não vai sentir falta dele ali.',
     fen: '8/8/8/8/2n5/3b4/4P3/8 w - - 0 1',
-    tarefa: 'Capture o bispo e depois o cavalo com o peão. Lembre: ele captura só na diagonal.',
-    conclusao: 'Muito bem! E no primeiro lance o peão pode escolher: andar uma casa ou duas.',
+    tarefa: 'Capture o bispo e depois o cavalo com o peão. Ele captura só na diagonal.',
+    conclusao: 'Mais uma regra: no primeiro lance dele, o peão pode andar uma casa ou duas.',
   },
 ]
 
@@ -92,7 +92,7 @@ export const ESPECIAIS: LicaoEspecial[] = [
       objetivo: 'lance',
       solucao: ['e1g1'],
       tambem: ['e1c1'],
-      acerto: 'Rei protegido! Veja como a torre pulou por cima e já está pronta para o jogo.',
+      acerto: 'Rei protegido! A torre pulou por cima dele e já saiu do canto.',
       dicaPeca: 'O roque começa sempre pelo rei. Ele está em e1.',
       dicaCasa: 'Leve o rei de e1 para g1. A torre se mexe sozinha.',
       erroGeral: 'Esse lance é permitido, mas não é o roque. No roque o rei anda duas casas de uma vez.',
@@ -112,7 +112,7 @@ export const ESPECIAIS: LicaoEspecial[] = [
       instrucao: 'Falta uma casa! Avance o peão e transforme-o em dama.',
       objetivo: 'lance',
       solucao: ['e7e8q'],
-      acerto: 'Um peão de 1 ponto virou uma dama de 9. Por isso, no fim da partida, cada peão conta.',
+      acerto: 'Um peão de 1 ponto virou uma dama de 9. Por isso vale a pena cuidar dos peões até o fim da partida.',
       dicaPeca: 'O peão branco está em e7, a uma casa do fim.',
       dicaCasa: 'Mova o peão de e7 para e8 e escolha a dama.',
       erros: {

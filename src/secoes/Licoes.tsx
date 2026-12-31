@@ -1,10 +1,13 @@
+import { ArrowRight, Check, CircleCheck } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Desafio } from '../componentes/Desafio'
+import { Festa } from '../componentes/Festa'
 import { Barra, voltarAoTitulo } from '../componentes/Mesa'
 import { PassoCasa, PassoSequencia } from '../componentes/Passos'
 import { Texto } from '../componentes/Texto'
 import { LICOES } from '../dados/licoes'
 import { concluir, useProgresso } from '../estado/progresso'
+import { tocar } from '../estado/som'
 
 export function Licoes() {
   const { licoes: feitas } = useProgresso()
@@ -34,16 +37,24 @@ export function Licoes() {
   const avancar = () => {
     if (!ultima) return ir(i, tela + 1)
     concluir('licoes', licao.id)
+    tocar('vitoria')
     setTerminou(true)
     requestAnimationFrame(() => voltarAoTitulo(titulo.current))
   }
 
   const topo = (
     <>
-      <p className="font-medium text-texto-suave">
-        Lição {i + 1}: {licao.titulo}. Tela {tela + 1} de {licao.passos.length}
-      </p>
-      <h3 ref={titulo} tabIndex={-1} className="mt-1 scroll-mt-4 outline-none">
+      <div className="flex items-center gap-3">
+        <p className="mr-auto font-medium">
+          Lição {i + 1}, tela {tela + 1} de {licao.passos.length}
+        </p>
+        <span className="flex gap-1.5" aria-hidden="true">
+          {licao.passos.map((p, n) => (
+            <span key={p.titulo} className={`h-1.5 w-5 rounded-full ${n <= tela ? 'bg-verde' : 'bg-white/20'}`} />
+          ))}
+        </span>
+      </div>
+      <h3 ref={titulo} tabIndex={-1} className="mt-3 scroll-mt-4 outline-none">
         {passo.titulo}
       </h3>
       <p className="mt-3">
@@ -54,12 +65,13 @@ export function Licoes() {
   const acoes = (
     <>
       {tela > 0 && (
-        <button type="button" className="botao acao" onClick={() => ir(i, tela - 1)}>
+        <button type="button" className="botao" onClick={() => ir(i, tela - 1)}>
           Voltar
         </button>
       )}
-      <button type="button" className={`botao ${liberado ? 'botao-verde' : 'acao'}`} disabled={!liberado} onClick={avancar}>
+      <button type="button" className={`botao ${liberado ? 'botao-verde' : ''}`} disabled={!liberado} onClick={avancar}>
         {ultima ? 'Concluir lição' : 'Continuar'}
+        {!ultima && <ArrowRight aria-hidden />}
       </button>
     </>
   )
@@ -69,72 +81,71 @@ export function Licoes() {
   return (
     <section id="licoes" className="faixa" aria-labelledby="t-licoes">
       <div className="miolo">
-        <h2 id="t-licoes">Lições guiadas, passo a passo</h2>
-        <div className="mt-6 max-w-2xl">
-          <p className="mb-2 font-medium text-texto">
-            {total === LICOES.length ? 'Trilha completa! ' : ''}
-            {total} de {LICOES.length} lições concluídas
-          </p>
-          <Barra feitas={total} total={LICOES.length} rotulo="Progresso nas lições" />
+        <div className="mb-10 flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
+          <h2 id="t-licoes">Lições guiadas, passo a passo</h2>
+          <div className="w-full max-w-xs">
+            <p className="mb-2 font-medium text-texto">
+              {total} de {LICOES.length} lições concluídas
+            </p>
+            <Barra feitas={total} total={LICOES.length} rotulo="Progresso nas lições" />
+          </div>
         </div>
 
-        <ol className="mt-6 mb-10 grid grid-cols-6 gap-1 sm:gap-2 min-[56rem]:grid-cols-3">
-          {LICOES.map((l, n) => {
-            const ok = feitas.includes(l.id)
-            return (
-              <li key={l.id}>
-                <button
-                  type="button"
-                  onClick={() => ir(n, 0)}
-                  aria-current={n === i ? 'step' : undefined}
-                  aria-label={`Lição ${n + 1}: ${l.titulo}${ok ? ', concluída' : ''}`}
-                  className="flex w-full items-center gap-3 rounded-xl text-left min-[56rem]:size-full min-[56rem]:p-3 min-[56rem]:hover:bg-white/5 min-[56rem]:aria-[current]:bg-painel"
-                >
-                  <span className="ficha w-full shrink-0 min-[56rem]:w-auto min-[56rem]:shadow-none!" data-feita={ok || undefined} data-atual={n === i || undefined}>
-                    {n + 1}
-                  </span>
-                  <span className="hidden min-[56rem]:block">
-                    <span className="block leading-snug font-semibold text-texto">{l.titulo}</span>
-                    <span className="block text-base leading-snug">{ok ? 'Concluída' : l.resumo}</span>
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ol>
+        <div className="com-trilha">
+          <ol className="trilha max-[80rem]:mb-8">
+            {LICOES.map((l, n) => {
+              const ok = feitas.includes(l.id)
+              return (
+                <li key={l.id} data-ligada={(n > 0 && feitas.includes(LICOES[n - 1].id)) || undefined}>
+                  <button type="button" onClick={() => ir(n, 0)} aria-current={n === i ? 'step' : undefined}>
+                    <span className="sr-only">Lição {n + 1}: </span>
+                    <span className="ficha" aria-hidden data-feita={ok || undefined} data-atual={n === i || undefined}>
+                      {ok ? <Check aria-hidden /> : n + 1}
+                    </span>
+                    <span className={`nome ${n === i ? 'font-semibold text-texto' : ''}`}>{l.titulo}</span>
+                    {ok && <span className="sr-only">, concluída</span>}
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
 
-        {terminou ? (
-          <div className="balao max-w-3xl p-8!" data-tom="certo">
-            <h3 ref={titulo} tabIndex={-1} className="scroll-mt-4 text-inherit! outline-none">
-              Lição {i + 1} concluída: {licao.titulo}
-            </h3>
-            <p className="mt-2">
-              {i < LICOES.length - 1
-                ? `A próxima é “${LICOES[i + 1].titulo}”: ${LICOES[i + 1].resumo.toLowerCase()}.`
-                : 'Você chegou ao fim da trilha. Agora é hora de jogar uma partida inteira.'}
-            </p>
-            <div className="mt-5 flex flex-wrap gap-3">
-              {i < LICOES.length - 1 ? (
-                <button type="button" className="botao botao-escuro" onClick={() => ir(i + 1, 0)}>
-                  Ir para a lição {i + 2}
-                </button>
-              ) : (
-                <a href="#jogar" className="botao botao-escuro">
-                  Jogar uma partida
+          {terminou ? (
+            <div className="relative flex min-h-[24rem] flex-col items-start justify-center rounded-painel bg-certo p-7 text-certo-tinta sm:p-12">
+              {total === LICOES.length && <Festa />}
+              <CircleCheck aria-hidden className="mb-5 size-14 text-verde-sombra" />
+              <h3 ref={titulo} tabIndex={-1} className="scroll-mt-4 text-[2rem]! text-inherit! outline-none sm:text-[2.6rem]!">
+                Lição {i + 1} concluída: {licao.titulo}
+              </h3>
+              <p className="mt-4 max-w-[48ch] text-lg">
+                {i < LICOES.length - 1
+                  ? `A próxima é “${LICOES[i + 1].titulo}”: ${LICOES[i + 1].resumo.toLowerCase()}.`
+                  : 'A trilha acabou. Use o que aprendeu em uma partida inteira.'}
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                {i < LICOES.length - 1 ? (
+                  <button type="button" className="botao botao-tinta" onClick={() => ir(i + 1, 0)}>
+                    Ir para a lição {i + 2}
+                    <ArrowRight aria-hidden />
+                  </button>
+                ) : (
+                  <a href="#jogar" className="botao botao-tinta">
+                    Jogar uma partida
+                  </a>
+                )}
+                <a href="#exercicios" className="botao bg-black/8! text-inherit! hover:bg-black/15!">
+                  Treinar com exercícios
                 </a>
-              )}
-              <a href="#exercicios" className="botao underline underline-offset-4">
-                Treinar com exercícios
-              </a>
+              </div>
             </div>
-          </div>
-        ) : passo.tipo === 'casa' ? (
-          <PassoCasa {...comum} key={chave} passo={passo} onFeito={onFeito} />
-        ) : passo.tipo === 'sequencia' ? (
-          <PassoSequencia {...comum} key={chave} passo={passo} onFeito={onFeito} />
-        ) : (
-          <Desafio {...comum} key={chave} desafio={passo.desafio} onResolvido={onFeito} />
-        )}
+          ) : passo.tipo === 'casa' ? (
+            <PassoCasa {...comum} key={chave} passo={passo} onFeito={onFeito} />
+          ) : passo.tipo === 'sequencia' ? (
+            <PassoSequencia {...comum} key={chave} passo={passo} onFeito={onFeito} />
+          ) : (
+            <Desafio {...comum} key={chave} desafio={passo.desafio} onResolvido={onFeito} />
+          )}
+        </div>
       </div>
     </section>
   )

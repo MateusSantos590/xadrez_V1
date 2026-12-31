@@ -3,6 +3,7 @@
  * Precisa do Playwright (npm i -D playwright && npx playwright install chromium).
  * Uso: npm run build && npm run test:e2e
  */
+import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -13,7 +14,12 @@ const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const URL_SITE = pathToFileURL(resolve(raiz, 'dist/index.html')).href
 
 // Usa os próprios dados e o motor do site para saber o que esperar.
-const vite = await createServer({ root: raiz, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
+const vite = await createServer({
+  root: raiz,
+  logLevel: 'error',
+  server: { middlewareMode: true, hmr: false, ws: false },
+  appType: 'custom',
+})
 const carregar = (p) => vite.ssrLoadModule(p)
 const { EXERCICIOS } = await carregar('/src/dados/exercicios.ts')
 const { LICOES } = await carregar('/src/dados/licoes.ts')
@@ -29,17 +35,21 @@ const conferir = (ok, texto) => {
   if (!ok) falhas.push(texto)
 }
 
-async function abrir({ semente, ...opcoes } = {}) {
+async function abrir({ semente, salvo, silencioso, ...opcoes } = {}) {
   const contexto = await navegador.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', ...opcoes })
   if (semente)
     await contexto.addInitScript((s) => {
+      // A sorte fixa não alcança o worker. Sem ele, o site faz a conta na própria página, e isso também fica testado.
+      delete window.Worker
       Math.random = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
       const original = window.setTimeout
       window.setTimeout = (f, ms, ...resto) => original(f, ms / 15, ...resto)
     }, semente)
+  if (salvo)
+    await contexto.addInitScript((s) => Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))), salvo)
   const p = await contexto.newPage()
   p.on('pageerror', (e) => conferir(false, `erro na página: ${e.message}`))
-  p.on('console', (m) => m.type() === 'error' && conferir(false, `console: ${m.text()}`))
+  p.on('console', (m) => m.type() === 'error' && !silencioso && conferir(false, `console: ${m.text()}`))
   await p.goto(URL_SITE)
   return p
 }
@@ -48,10 +58,11 @@ async function lancar(area, l) {
   const uci = typeof l === 'string' ? l : l.from + l.to + (l.promotion ?? '')
   await casa(area, uci.slice(0, 2)).click()
   await casa(area, uci.slice(2, 4)).click()
-  if (uci[4]) await area.locator('.promocao button', { hasText: { q: 'dama', r: 'torre', b: 'bispo', n: 'cavalo' }[uci[4]] }).click()
+  if (uci[4])
+    await area.locator('.promocao button', { hasText: { q: 'dama', r: 'torre', b: 'bispo', n: 'cavalo' }[uci[4]] }).click()
 }
 const alvos = (area) => area.locator('[data-alvo]').evaluateAll((els) => els.map((e) => e.dataset.casa).sort())
-const salvo = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('xadrez-facil:v1') ?? '{}'))
+const guardado = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('xadrez-facil:v1') ?? '{}'))
 
 /** Joga até o mate conferindo, a cada lance, os destaques e a lista de lances. */
 async function partidaCompleta(semente, querPromover) {
@@ -71,13 +82,18 @@ async function partidaCompleta(semente, querPromover) {
     const notas = analisar(espelho, 2, 250).filter((x) => !adiar || !x.san.endsWith('#'))
     if (!notas.length) notas.push({ san: lances[0].san, nota: 0 })
     const bom = (san) => notas.find((x) => x.san === san)?.nota > notas[0].nota - 120
-    const material = espelho.board().flat().filter((x) => x?.color === 'b' && !'pk'.includes(x.type)).length
+    const material = espelho
+      .board()
+      .flat()
+      .filter((x) => x?.color === 'b' && !'pk'.includes(x.type)).length
     const l =
       lances.find((x) => x.san.endsWith('#') && !adiar) ??
       lances.find((x) => x.isKingsideCastle() || x.isQueensideCastle()) ??
       lances.find((x) => x.promotion === 'q' && (bom(x.san) || adiar)) ??
       // Com a partida ganha, avança peões para testar também a promoção.
-      (adiar && material <= 1 && notas.map((x) => lances.find((y) => y.san === x.san)).find((x) => x.piece === 'p' && bom(x.san))) ??
+      (adiar &&
+        material <= 1 &&
+        notas.map((x) => lances.find((y) => y.san === x.san)).find((x) => x.piece === 'p' && bom(x.san))) ??
       null
     const lance = l || lances.find((x) => x.san === notas[0].san)
     if (espelho.isCheck() && !dicaNoXeque) {
@@ -99,17 +115,24 @@ async function partidaCompleta(semente, querPromover) {
     espelho.move(lance)
     if (espelho.isGameOver()) break
     const total = espelho.history().length + 1
-    await p.waitForFunction((t) => document.querySelectorAll('#jogar ol[aria-label="Lances"] li span[title]').length >= t, total, { timeout: 15000 })
+    await p.waitForFunction(
+      (t) => document.querySelectorAll('#jogar ol[aria-label="Lances"] li span[title]').length >= t,
+      total,
+      { timeout: 15000 },
+    )
     const texto = (await lista()).at(-1)
     espelho.move(espelho.moves().find((s) => sanPt(s) === texto))
   }
-  const fim = await area.locator('.balao[data-tom="creme"] p').first().textContent()
+  const fim = await area.locator('.fim p').first().textContent()
   const mate = espelho.isCheckmate() && espelho.turn() === 'b'
   if (mate) conferir(fim.includes('Você venceu'), 'mensagem de vitória aparece')
   conferir(destaques, 'destaques iguais aos lances legais durante a partida')
   conferir(espelho.isGameOver(), `partida terminou: ${espelho.history().length} meios-lances, “${fim}”`)
   await area.getByRole('button', { name: 'Jogar de novo' }).click()
-  conferir((await area.locator('[data-casa="e2"]').getAttribute('aria-label')).startsWith('Peão branco'), 'jogar de novo volta à posição inicial')
+  conferir(
+    (await area.locator('[data-casa="e2"]').getAttribute('aria-label')).startsWith('Peão branco'),
+    'jogar de novo volta à posição inicial',
+  )
   await p.context().close()
   return { mate, roque, promocao, dicaNoXeque }
 }
@@ -141,6 +164,17 @@ async function controlesDaPartida() {
 
   // Lance impossível: explica em vez de só recusar
   await area.getByRole('button', { name: 'Nova partida' }).click()
+  conferir((await casa(area, 'd4').getAttribute('aria-label')).includes('vazia'), 'nova partida limpa o tabuleiro')
+  await area.getByRole('button', { name: 'Voltar para a anterior' }).click()
+  conferir((await casa(area, 'd4').getAttribute('aria-label')).startsWith('Peão branco'), 'nova partida sem querer tem volta')
+  await area.locator('.balao', { hasText: 'O computador jogou' }).waitFor()
+  await p.reload()
+  conferir(
+    (await casa(area, 'd4').getAttribute('aria-label')).startsWith('Peão branco') &&
+      (await area.getByText('Sua partida continua de onde parou.').isVisible()),
+    'recarregar retoma a partida',
+  )
+  await area.getByRole('button', { name: 'Nova partida' }).click()
   await lancar(area, 'a1a5')
   conferir((await area.locator('.balao').first().textContent()).includes('linha reta'), 'lance impossível é explicado')
 
@@ -160,6 +194,65 @@ async function controlesDaPartida() {
   await p.locator('#jogar .termo').first().click()
   conferir(await p.locator('.glossario').isVisible(), 'glossário abre ao tocar na palavra')
   await p.context().close()
+}
+
+/** Partida quase ganha, em que as brancas já deixaram passar um mate: vence, revê o erro e joga dali. */
+async function revisaoDaPartida() {
+  const p = await abrir({
+    salvo: {
+      'xadrez-facil:partida': { humano: 'w', nivel: 'facil', lances: ['e4', 'e5', 'Bc4', 'a6', 'Qf3', 'h6', 'a3', 'b6'] },
+    },
+  })
+  const area = p.locator('#jogar')
+  await lancar(area, 'f3f7')
+  await area.locator('.fim').getByRole('button', { name: 'Rever meus erros' }).click()
+  const fala = area.getByText('você jogou a3')
+  await fala.waitFor()
+  conferir((await area.locator('.setas [data-tom]').count()) === 2, 'revisão mostra o erro e o lance melhor com setas')
+  await area.getByRole('button', { name: 'Jogar a partir daqui' }).click()
+  await lancar(area, 'f3f7')
+  conferir((await area.locator('.fim p').first().textContent()).includes('Você venceu'), 'dá para voltar ao erro e jogar melhor')
+  await p.context().close()
+}
+
+/** A política de segurança precisa estar na página pronta e barrar o que não é do site. */
+async function seguranca() {
+  const p = await abrir({ silencioso: true })
+  const r = await p.evaluate(async () => {
+    const s = document.createElement('script')
+    s.textContent = 'window.invadiu = true'
+    document.body.append(s)
+    const rede = await fetch('https://example.com').then(
+      () => true,
+      () => false,
+    )
+    return { invadiu: !!window.invadiu, rede, cookies: document.cookie }
+  })
+  conferir(!r.invadiu && !r.rede && !r.cookies, 'script estranho e saída para a internet são bloqueados, sem cookies')
+  await p.context().close()
+}
+
+/** axe-core: contraste, nomes, papéis e ordem, com a página em vários estados. */
+async function acessibilidade() {
+  const regras = await readFile(resolve(raiz, 'node_modules/axe-core/axe.min.js'), 'utf8')
+  await Promise.all(
+    [1280, 390].map(async (width) => {
+      const p = await abrir({ viewport: { width, height: 844 } })
+      await p.locator('#exercicios').getByRole('button', { name: 'Ver dica' }).click()
+      await casa(p.locator('#licoes'), 'a1').click()
+      await p.locator('#jogar').getByRole('button', { name: 'Dica', exact: true }).click()
+      await p.locator('#jogar .setas').waitFor()
+      await p.evaluate(regras)
+      const achados = await p.evaluate(() =>
+        axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }),
+      )
+      const texto = achados.violations.map(
+        (v) => `${v.id} (${v.nodes.length}): ${v.nodes[0].html.slice(0, 160)} ${v.nodes[0].any[0]?.message ?? ''}`,
+      )
+      conferir(!texto.length, `${width}px: sem falhas de acessibilidade WCAG AA ${texto.join(' | ')}`)
+      await p.context().close()
+    }),
+  )
 }
 
 async function exercicios() {
@@ -197,21 +290,28 @@ async function exercicios() {
   await area.getByRole('button', { name: 'Agora eu faço' }).waitFor()
   conferir(umaMarca === 1 && duasMarcas === 2, 'dica progressiva: peça, depois casa, depois solução')
   await p.reload()
-  conferir(await area.getByText(`${EXERCICIOS.length} de ${EXERCICIOS.length} resolvidos`).isVisible(), 'recarregar mantém os exercícios')
+  conferir(
+    await area.getByText(`${EXERCICIOS.length} de ${EXERCICIOS.length} resolvidos`).isVisible(),
+    'recarregar mantém os exercícios',
+  )
 
   // Revisão: o cartão errado volta no fim da fila
   await area.getByRole('button', { name: 'Revisar agora' }).click()
   await area.getByText('Faltam 5 cartões').waitFor()
-  const cartoes = area.locator('.rounded-3xl')
+  const cartoes = area.locator('#revisao')
   await cartoes.getByRole('button', { name: 'Ver dica' }).click()
   const fila = REVISAO.slice(0, 5)
   for (const [i, c] of [...fila, fila[0]].entries()) {
     await lancar(cartoes, c.solucao[0])
-    await cartoes.getByRole('button', { name: i === 0 ? /volta no fim/ : i === 5 ? 'Terminar revisão' : 'Próximo cartão' }).click()
+    await cartoes
+      .getByRole('button', { name: i === 0 ? /volta no fim/ : i === 5 ? 'Terminar revisão' : 'Próximo cartão' })
+      .click()
   }
-  const { revisao } = await salvo(p)
+  const { revisao } = await guardado(p)
   conferir(
-    (await cartoes.getByText('Revisão feita!').isVisible()) && Object.keys(revisao).length === 5 && (await cartoes.getByText('7 cartões esperam').isVisible()),
+    (await cartoes.getByText('Revisão feita!').isVisible()) &&
+      Object.keys(revisao).length === 5 &&
+      (await cartoes.getByText('7 cartões esperam').isVisible()),
     'revisão: cartão com dica volta no fim, os certos só voltam amanhã',
   )
   await p.context().close()
@@ -223,14 +323,26 @@ async function pecas() {
   for (const l of PECAS_LICOES) {
     await area.getByRole('button', { name: new RegExp(`^${l.nome} (A fazer|Concluída)`) }).click()
     let fen = l.fen
-    const origem = criarJogo(fen).moves({ verbose: true }).find((m) => m.piece === l.peca).from
+    const origem = criarJogo(fen)
+      .moves({ verbose: true })
+      .find((m) => m.piece === l.peca).from
     await casa(area, origem).click()
-    const certo = criarJogo(fen).moves({ verbose: true }).filter((m) => m.from === origem).map((m) => m.to).sort()
+    const certo = criarJogo(fen)
+      .moves({ verbose: true })
+      .filter((m) => m.from === origem)
+      .map((m) => m.to)
+      .sort()
     const viu = JSON.stringify(await alvos(area)) === JSON.stringify(certo)
     await casa(area, origem).click()
     const caminho = (f, limite) => {
       const j = criarJogo(f)
-      if (!j.board().flat().some((x) => x?.color === 'b')) return []
+      if (
+        !j
+          .board()
+          .flat()
+          .some((x) => x?.color === 'b')
+      )
+        return []
       if (!limite) return null
       for (const m of j.moves({ verbose: true }).filter((x) => x.piece === l.peca && x.captured)) {
         const resto = caminho(comVezDe(m.after, 'w'), limite - 1)
@@ -239,7 +351,10 @@ async function pecas() {
       return null
     }
     for (const m of caminho(fen, 4)) await lancar(area, m)
-    conferir(viu && (await area.locator('.balao[data-tom="certo"]').isVisible()), `peça ${l.nome}: acende as ${certo.length} casas e conclui`)
+    conferir(
+      viu && (await area.locator('.balao[data-tom="certo"]').isVisible()),
+      `peça ${l.nome}: acende as ${certo.length} casas e conclui`,
+    )
   }
   for (const l of ESPECIAIS) {
     await area.getByRole('button', { name: new RegExp(`^${l.nome} (A fazer|Concluída)`) }).click()
@@ -247,7 +362,7 @@ async function pecas() {
     await lancar(area, l.desafio.solucao[0])
     conferir(await area.locator('.balao[data-tom="certo"]').isVisible(), `especial ${l.nome}`)
   }
-  conferir((await salvo(p)).pecas.length === 9, 'as 9 lições de peças ficaram salvas')
+  conferir((await guardado(p)).pecas.length === 9, 'as 9 lições de peças ficaram salvas')
   await p.context().close()
 }
 
@@ -287,7 +402,7 @@ async function telas() {
         sobra: document.documentElement.scrollWidth - innerWidth,
         vazando: [...document.querySelectorAll('main *, header *, footer *')].filter((e) => {
           const b = e.getBoundingClientRect()
-          return b.width && !e.closest('.sr-only') && (b.right > innerWidth + 1 || b.left < -1)
+          return b.width && !e.closest('.sr-only, .linha-passeio') && (b.right > innerWidth + 1 || b.left < -1)
         }).length,
         pequenos: [...document.querySelectorAll('button:not(.casa):not(.termo), a')]
           .filter((e) => e.getBoundingClientRect().width && !e.closest('[inert], .sr-only') && !e.classList.contains('sr-only!'))
@@ -295,7 +410,10 @@ async function telas() {
           .map((e) => e.textContent),
         casa: document.querySelector('#jogar .casa').getBoundingClientRect().width,
       }))
-      conferir(r.sobra <= 0 && !r.vazando && !r.pequenos.length && (width < 360 || r.casa >= 44), `${width}px: sem rolagem lateral, toque ≥ 44px (casa ${r.casa.toFixed(0)}px) ${r.pequenos}`)
+      conferir(
+        r.sobra <= 0 && !r.vazando && !r.pequenos.length && (width < 360 || r.casa >= 44),
+        `${width}px: sem rolagem lateral, toque ≥ 44px (casa ${r.casa.toFixed(0)}px) ${r.pequenos}`,
+      )
       await p.context().close()
     }),
   )
@@ -304,13 +422,29 @@ async function telas() {
 try {
   // Cada cena usa a própria página e relata a própria falha, sem derrubar as outras.
   const cena = (f) => f().catch((e) => (conferir(false, `${f.name}: ${e.message.split('\n').slice(0, 4).join(' ')}`), {}))
-  const partidas = [cena(() => partidaCompleta(7, false)), cena(() => partidaCompleta(21, true)), cena(() => partidaCompleta(42, true))]
-  await Promise.all([controlesDaPartida, exercicios, pecas, licoes, telas].map(cena))
+  const partidas = [
+    cena(() => partidaCompleta(7, false)),
+    cena(() => partidaCompleta(21, true)),
+    cena(() => partidaCompleta(42, true)),
+  ]
+  await Promise.all([controlesDaPartida, revisaoDaPartida, seguranca, acessibilidade, exercicios, pecas, licoes, telas].map(cena))
   const r = await Promise.all(partidas)
-  conferir(r.some((x) => x.mate), 'venceu o computador com xeque-mate jogando pela tela')
-  conferir(r.some((x) => x.roque), 'fez o roque em uma partida')
-  conferir(r.some((x) => x.dicaNoXeque), 'em xeque, a dica aparece junto do aviso')
-  conferir(r.some((x) => x.promocao), 'promoveu um peão em uma partida')
+  conferir(
+    r.some((x) => x.mate),
+    'venceu o computador com xeque-mate jogando pela tela',
+  )
+  conferir(
+    r.some((x) => x.roque),
+    'fez o roque em uma partida',
+  )
+  conferir(
+    r.some((x) => x.dicaNoXeque),
+    'em xeque, a dica aparece junto do aviso',
+  )
+  conferir(
+    r.some((x) => x.promocao),
+    'promoveu um peão em uma partida',
+  )
 } finally {
   await navegador.close()
   await vite.close()

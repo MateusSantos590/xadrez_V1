@@ -6,12 +6,14 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:embutido": "tsc --noEmit && vite build --mode embutido --outDir dist-embutido",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "node testes/navegador.mjs"
   },
   "dependencies": {
     "chess.js": "1.4.0",
+    "lucide-react": "1.98.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -20,6 +22,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
+    "axe-core": "4.14.1",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
     "vite": "8.4.6",

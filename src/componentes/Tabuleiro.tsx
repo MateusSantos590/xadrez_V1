@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   CASAS,
+  COLUNAS,
   PECAS,
   casaDoRei,
   criarJogo,
@@ -11,10 +12,12 @@ import {
   type PieceSymbol,
   type Square,
 } from '../xadrez/regras'
+import { tocar as tocarSom } from '../estado/som'
 import { Peca } from './Peca'
 
 export type Marca = 'dica' | 'alvo' | 'certo' | 'erro' | 'foco'
-export type Seta = { de: Square; para: Square }
+/** 'ruim' e 'boa' servem à revisão da partida: o lance jogado e o que era melhor. */
+export type Seta = { de: Square; para: Square; tom?: 'ruim' | 'boa' }
 
 type Props = {
   fen: string
@@ -35,6 +38,7 @@ type Props = {
   onSelecao?: (casa: Square | null) => void
 }
 
+const NUMEROS = [0, 1, 2, 3, 4, 5, 6, 7]
 const PROMOCOES: PieceSymbol[] = ['q', 'r', 'b', 'n']
 const posicao = (casa: Square, virado: boolean) => {
   const c = casa.charCodeAt(0) - 97
@@ -75,17 +79,12 @@ export function Tabuleiro({
     const jogo = criarJogo(fen)
     const pecas = new Map(CASAS.flatMap((c) => (jogo.get(c) ? [[c, jogo.get(c)!] as const] : [])))
     const lances =
-      jogaCom && jogo.turn() === jogaCom
-        ? jogo.moves({ verbose: true }).filter((l) => !soPeca || l.piece === soPeca)
-        : []
+      jogaCom && jogo.turn() === jogaCom ? jogo.moves({ verbose: true }).filter((l) => !soPeca || l.piece === soPeca) : []
     return { pecas, lances, xeque: jogo.isCheck() ? casaDoRei(jogo, jogo.turn()) : null }
   }, [fen, jogaCom, soPeca])
 
   const minhaVez = lances.length > 0
-  const alvos = useMemo(
-    () => new Map(lances.filter((l) => l.from === selecao).map((l) => [l.to, l])),
-    [lances, selecao],
-  )
+  const alvos = useMemo(() => new Map(lances.filter((l) => l.from === selecao).map((l) => [l.to, l])), [lances, selecao])
 
   // Posição nova: larga a seleção antiga (sem isso, os pontos apontariam casas erradas).
   const [fenVisto, setFenVisto] = useState(fen)
@@ -102,12 +101,15 @@ export function Tabuleiro({
     anteriores.current = pecas
     const pular = pularAnimacao.current
     pularAnimacao.current = false
-    if (antes === pecas || semMovimento()) return
+    if (antes === pecas) return
     const igual = (a?: { type: string; color: string }, b?: { type: string; color: string }) =>
       a?.type === b?.type && a?.color === b?.color
     const sairam = CASAS.filter((c) => antes.has(c) && !igual(antes.get(c), pecas.get(c)))
     const chegaram = CASAS.filter((c) => pecas.has(c) && !igual(antes.get(c), pecas.get(c)))
-    if (sairam.length > 4 || chegaram.length > 2) return
+    // Mudou coisa demais para ser um lance: é outra posição, e ela só aparece.
+    if (sairam.length > 4 || chegaram.length > 2 || !chegaram.length) return
+    tocarSom(xeque ? 'xeque' : pecas.size < antes.size ? 'captura' : 'lance')
+    if (semMovimento()) return
     for (const para of chegaram) {
       const p = pecas.get(para)!
       const de =
@@ -117,14 +119,16 @@ export function Tabuleiro({
       const a = posicao(de, virado)
       const b = posicao(para, virado)
       const botao = casasRef.current.get(para)
-      botao?.querySelector('.peca')?.animate(
-        [{ transform: `translate(${(a.c - b.c) * 100}%, ${(a.l - b.l) * 100}%)` }, { transform: 'none' }],
-        { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' },
-      )
+      botao
+        ?.querySelector('.peca')
+        ?.animate([{ transform: `translate(${(a.c - b.c) * 100}%, ${(a.l - b.l) * 100}%)` }, { transform: 'none' }], {
+          duration: 220,
+          easing: 'cubic-bezier(.2,.8,.3,1)',
+        })
       // Enquanto desliza, a peça passa por cima das outras.
       botao?.animate([{ zIndex: 5 }, { zIndex: 5 }], { duration: 220 })
     }
-  }, [pecas, virado])
+  }, [pecas, virado, xeque])
 
   const selecionar = (casa: Square | null) => {
     setSelecao(casa)
@@ -226,7 +230,7 @@ export function Tabuleiro({
 
   return (
     <div className="tabuleiro" ref={raiz} role="group" aria-label={rotulo} onKeyDown={teclado}>
-      {(virado ? [...CASAS].reverse() : CASAS).map((casa, i) => {
+      {(virado ? [...CASAS].reverse() : CASAS).map((casa) => {
         const p = pecas.get(casa)
         const alvo = alvos.get(casa)
         const nome = p ? `${nomeCompleto(p.type, p.color)} em ${casa}` : `Casa ${casa}, vazia`
@@ -266,24 +270,31 @@ export function Tabuleiro({
             onPointerUp={aoSoltar}
             onPointerCancel={soltar}
           >
-            {i % 8 === 0 && (
-              <span className="linha" aria-hidden="true">
-                {casa[1]}
-              </span>
-            )}
-            {i >= 56 && (
-              <span className="coluna" aria-hidden="true">
-                {casa[0]}
-              </span>
-            )}
             {p && <Peca tipo={p.type} cor={p.color} />}
           </button>
         )
       })}
 
+      {/* Letras e números ficam fora dos botões, cujo nome já diz a casa. */}
+      {NUMEROS.map((n) => (
+        <Fragment key={n}>
+          <span className="linha" aria-hidden="true" data-clara={n % 2 === 0 || undefined} style={{ top: `${n * 12.5 + 0.5}%` }}>
+            {virado ? n + 1 : 8 - n}
+          </span>
+          <span
+            className="coluna"
+            aria-hidden="true"
+            data-clara={n % 2 === 1 || undefined}
+            style={{ right: `${87.5 - n * 12.5 + 0.5}%` }}
+          >
+            {COLUNAS[virado ? 7 - n : n]}
+          </span>
+        </Fragment>
+      ))}
+
       {setas.length > 0 && (
         <svg className="setas" viewBox="0 0 8 8" aria-hidden="true">
-          {setas.map(({ de, para }) => {
+          {setas.map(({ de, para, tom }) => {
             const a = posicao(de, virado)
             const b = posicao(para, virado)
             const dx = b.c - a.c
@@ -293,7 +304,7 @@ export function Tabuleiro({
             const [x, y] = [b.c + 0.5 - ux * 0.12, b.l + 0.5 - uy * 0.12]
             const [bx, by] = [x - ux * 0.42, y - uy * 0.42]
             return (
-              <g key={de + para}>
+              <g key={de + para} data-tom={tom}>
                 <line x1={a.c + 0.5 + ux * 0.3} y1={a.l + 0.5 + uy * 0.3} x2={bx} y2={by} />
                 <polygon points={`${x},${y} ${bx - uy * 0.26},${by + ux * 0.26} ${bx + uy * 0.26},${by - ux * 0.26}`} />
               </g>
@@ -313,9 +324,7 @@ export function Tabuleiro({
                   type="button"
                   ref={i === 0 ? primeiraOpcao : undefined}
                   onClick={() => {
-                    const lance = lances.find(
-                      (l) => l.from === promocao.de && l.to === promocao.para && l.promotion === t,
-                    )
+                    const lance = lances.find((l) => l.from === promocao.de && l.to === promocao.para && l.promotion === t)
                     setPromocao(null)
                     setSelecao(null)
                     if (lance) onLance?.(lance)

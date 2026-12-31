@@ -1,17 +1,27 @@
+import { CircleCheck, CircleX, Lightbulb } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-/** Arrumação padrão de toda tela com tabuleiro: enunciado, tabuleiro e resposta. */
-export function Mesa({ topo, tabuleiro, base }: Record<'topo' | 'tabuleiro' | 'base', ReactNode>) {
+/** Arrumação padrão de toda tela com tabuleiro: enunciado, tabuleiro, resposta e botões. */
+export function Mesa({ topo, tabuleiro, base, acoes }: Record<'topo' | 'tabuleiro' | 'base' | 'acoes', ReactNode>) {
   return (
     <div className="mesa">
       <div className="topo min-w-0">{topo}</div>
       <div className="tab ponta-a-ponta">{tabuleiro}</div>
-      <div className="base min-w-0 space-y-4">{base}</div>
+      <div className="base min-w-0">
+        {base}
+        <div className="acoes">{acoes}</div>
+      </div>
     </div>
   )
 }
 
-export type Tom = 'neutro' | 'certo' | 'erro' | 'dica' | 'creme'
+export type Tom = 'neutro' | 'certo' | 'erro' | 'dica'
+const DESENHO = {
+  neutro: null,
+  certo: <CircleCheck aria-hidden />,
+  erro: <CircleX aria-hidden />,
+  dica: <Lightbulb aria-hidden />,
+}
 
 /** Fala do professor. Leitores de tela anunciam cada mudança. */
 export function Balao({ tom = 'neutro', children }: { tom?: Tom; children: ReactNode }) {
@@ -19,7 +29,8 @@ export function Balao({ tom = 'neutro', children }: { tom?: Tom; children: React
     <div role="status">
       {/* a chave reinicia a animação quando o tom muda */}
       <div key={tom} className="balao" data-tom={tom}>
-        {children}
+        {DESENHO[tom]}
+        <div className="min-w-0 flex-1">{children}</div>
       </div>
     </div>
   )

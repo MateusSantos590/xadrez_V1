@@ -2,7 +2,7 @@
  * O "cérebro" do computador: avalia posições e escolhe lances.
  * As regras vêm todas do chess.js; aqui só existe opinião sobre o que é um lance bom.
  */
-import type { Chess, Color, Move, PieceSymbol, Square } from 'chess.js'
+import type { Chess, Color, PieceSymbol, Square } from 'chess.js'
 
 export type Nivel = 'facil' | 'medio'
 
@@ -138,10 +138,16 @@ function quieta(jogo: Chess, alfa: number, beta: number, resto: number, altura: 
   const parado = avaliar(jogo)
   if (parado >= beta || resto === 0) return parado
   alfa = Math.max(alfa, parado)
-  for (const s of ordenar(jogo, lances.filter((x) => x.includes('x') || x.includes('=Q')))) {
+  for (const s of ordenar(
+    jogo,
+    lances.filter((x) => x.includes('x') || x.includes('=Q')),
+  )) {
     const ganho = VALOR[jogo.get(destino(s)!)?.type ?? 'p'] + (s.includes('=') ? 800 : 0)
     if (parado + ganho + 150 < alfa) continue
-    alfa = Math.max(alfa, seguir(jogo, s, () => -quieta(jogo, -beta, -alfa, resto - 1, altura + 1, prazo)))
+    alfa = Math.max(
+      alfa,
+      seguir(jogo, s, () => -quieta(jogo, -beta, -alfa, resto - 1, altura + 1, prazo)),
+    )
     if (alfa >= beta) break
   }
   return alfa
@@ -163,7 +169,10 @@ function buscar(jogo: Chess, prof: number, alfa: number, beta: number, altura: n
   if (!lances.length) return jogo.isCheck() ? -MATE + altura : 0
   if (jogo.isInsufficientMaterial()) return 0
   for (const s of ordenar(jogo, lances)) {
-    alfa = Math.max(alfa, seguir(jogo, s, () => -buscar(jogo, prof - 1, -beta, -alfa, altura + 1, prazo)))
+    alfa = Math.max(
+      alfa,
+      seguir(jogo, s, () => -buscar(jogo, prof - 1, -beta, -alfa, altura + 1, prazo)),
+    )
     if (alfa >= beta) break
   }
   return alfa
@@ -220,7 +229,34 @@ export function escolherLance(jogo: Chess, nivel: Nivel, acaso: () => number = M
 }
 
 /** Melhor lance que o computador consegue achar em pouco tempo (usado no botão Dica). */
-export function melhorLance(jogo: Chess): Move | null {
-  const san = analisar(jogo, 4, 700)[0]?.san
-  return san ? (jogo.moves({ verbose: true }).find((l) => l.san === san) ?? null) : null
+export const melhorLance = (jogo: Chess): string | null => analisar(jogo, 4, 700)[0]?.san ?? null
+
+/** Um lance do aluno que custou caro. `antes` é quantos meios-lances já tinham sido jogados. */
+export type Momento = { antes: number; jogado: string; melhor: string; perda: number }
+
+/**
+ * Relê a partida e devolve até três lances do aluno que mais pioraram a posição dele.
+ * Ignora erros que não mudaram nada: quem já estava muito na frente e continuou, ou já perdido.
+ */
+export function acharMomentos(jogo: Chess, lances: string[], humano: Color, aoAvancar?: (parte: number) => void): Momento[] {
+  const momentos: Momento[] = []
+  lances.forEach((jogado, antes) => {
+    if (jogo.turn() === humano) {
+      const melhor = analisar(jogo, 2, 400)[0]
+      if (melhor.san !== jogado) {
+        const nota = seguir(jogo, jogado, () => -buscar(jogo, 1, -Infinity, Infinity, 1, Infinity))
+        const teto = (n: number) => Math.max(-1500, Math.min(1500, n))
+        const perda = teto(melhor.nota) - teto(nota)
+        const tinhaMate = melhor.san.endsWith('#')
+        if (perda >= 150 && (tinhaMate || (nota < 600 && melhor.nota > -900)))
+          momentos.push({ antes, jogado, melhor: melhor.san, perda })
+      }
+    }
+    jogo.move(jogado)
+    aoAvancar?.((antes + 1) / lances.length)
+  })
+  return momentos
+    .sort((a, b) => b.perda - a.perda)
+    .slice(0, 3)
+    .sort((a, b) => a.antes - b.antes)
 }

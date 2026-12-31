@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { criarJogo, FEN_INICIAL, verificarFim, type Color, type Move } from '../xadrez/regras'
-import { escolherLance, type Nivel } from '../xadrez/motor'
+import type { Nivel } from '../xadrez/motor'
+import { pensar } from '../xadrez/pensador'
+import { gravarJson, lerJson } from './guardar'
 
 /** Tempo mínimo da resposta, para o computador parecer uma pessoa pensando. */
 const RESPOSTA_MS = 600
 
-/** Uma partida contra o computador. O estado vive só na memória. */
-export function usePartida(humano: Color, nivel: Nivel, fenInicial = FEN_INICIAL) {
-  const [jogo, setJogo] = useState(() => criarJogo(fenInicial))
+function montar(inicio: string, lances: string[]) {
+  const jogo = criarJogo(inicio)
+  lances.forEach((l) => jogo.move(l))
+  return jogo
+}
+
+/** Uma partida contra o computador. */
+export function usePartida(humano: Color, nivel: Nivel, inicio = FEN_INICIAL, lancesIniciais: string[] = []) {
+  const [jogo, setJogo] = useState(() => montar(inicio, lancesIniciais))
   // O chess.js altera o próprio objeto; este contador avisa o React que algo mudou.
   const [versao, setVersao] = useState(0)
   const nivelAtual = useRef(nivel)
-  nivelAtual.current = nivel
+  useEffect(() => void (nivelAtual.current = nivel), [nivel])
 
   const visao = useMemo(() => {
     const historico = jogo.history({ verbose: true })
@@ -19,33 +27,31 @@ export function usePartida(humano: Color, nivel: Nivel, fenInicial = FEN_INICIAL
     return {
       fen: jogo.fen(),
       historico,
+      lances: historico.map((x) => x.san),
       ultimo: l ? { de: l.from, para: l.to } : null,
       fim: verificarFim(jogo),
       vez: jogo.turn(),
       xeque: jogo.isCheck(),
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // `versao` não é lida aqui, mas é ela que diz que `jogo` mudou por dentro.
   }, [jogo, versao])
 
-  const mexer = useCallback(
-    (f: () => void) => {
-      f()
-      setVersao((v) => v + 1)
-    },
-    [],
-  )
+  const mexer = useCallback((f: () => void) => {
+    f()
+    setVersao((v) => v + 1)
+  }, [])
 
   const pensando = !visao.fim && visao.vez !== humano
   useEffect(() => {
     if (!pensando) return
-    let t = setTimeout(() => {
-      const inicio = performance.now()
-      const san = escolherLance(jogo, nivelAtual.current)
-      const resta = Math.max(0, RESPOSTA_MS - 260 - (performance.now() - inicio))
-      t = setTimeout(() => san && mexer(() => jogo.move(san)), resta)
-    }, 260) // deixa a animação do lance do aluno terminar antes de ocupar o processador
-    return () => clearTimeout(t)
-  }, [pensando, jogo, versao, mexer])
+    let valendo = true
+    const comeco = performance.now()
+    pensar({ tipo: 'jogar', nivel: nivelAtual.current, inicio, lances: visao.lances }).then((san) => {
+      const resta = Math.max(0, RESPOSTA_MS - (performance.now() - comeco))
+      setTimeout(() => valendo && san && mexer(() => jogo.move(san)), resta)
+    })
+    return () => void (valendo = false)
+  }, [pensando, jogo, inicio, visao.lances, mexer])
 
   return {
     jogo,
@@ -59,6 +65,33 @@ export function usePartida(humano: Color, nivel: Nivel, fenInicial = FEN_INICIAL
         if (jogo.turn() !== humano) jogo.undo()
       }),
     podeDesfazer: visao.historico.some((l) => l.color === humano),
-    nova: () => setJogo(criarJogo(fenInicial)),
+    /** Retoma a partida de um ponto anterior (contado em meios-lances). */
+    voltarPara: (n: number) =>
+      mexer(() => {
+        while (jogo.history().length > n) jogo.undo()
+      }),
+    /** Começa do zero, ou retoma uma sequência de lances guardada. */
+    nova: (lances: string[] = []) => setJogo(montar(inicio, lances)),
   }
 }
+
+const CHAVE = 'xadrez-facil:partida'
+export type PartidaSalva = { humano: Color; nivel: Nivel; lances: string[] }
+
+/** Só aceita uma partida que o chess.js consiga refazer lance a lance, e que ainda não acabou. */
+export function validarPartida(d: unknown): PartidaSalva | null {
+  if (!d || typeof d !== 'object') return null
+  const { humano, nivel, lances } = d as Record<string, unknown>
+  if (humano !== 'w' && humano !== 'b') return null
+  if (nivel !== 'facil' && nivel !== 'medio') return null
+  if (!Array.isArray(lances) || lances.length > 600 || !lances.every((l) => typeof l === 'string' && l.length < 12)) return null
+  try {
+    if (verificarFim(montar(FEN_INICIAL, lances))) return null
+  } catch {
+    return null
+  }
+  return { humano, nivel, lances }
+}
+
+export const lerPartida = () => validarPartida(lerJson(CHAVE))
+export const salvarPartida = (p: PartidaSalva | null) => gravarJson(CHAVE, p)

@@ -1,5 +1,7 @@
+import { Lightbulb, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Desafio as Dados } from '../dados/tipos'
+import { tocar } from '../estado/som'
 import { avisoDePerda, porQueEIlegal, porQueNaoEMate } from '../xadrez/explicar'
 import { criarJogo, type Move, type Square } from '../xadrez/regras'
 import { Balao, Mesa, type Tom } from './Mesa'
@@ -107,11 +109,26 @@ export function Desafio({ desafio, topo, acoes, onResolvido }: Props) {
     if (certo) {
       const resposta = desafio.objetivo === 'lance' ? desafio.solucao[e.etapa + 1] : undefined
       if (!resposta) {
-        mudar({ fen: l.after, ultimo, fase: 'certo', ajuda: 0, marcas: { [l.to]: 'certo' }, fala: { tom: 'certo', texto: desafio.acerto } })
+        mudar({
+          fen: l.after,
+          ultimo,
+          fase: 'certo',
+          ajuda: 0,
+          marcas: { [l.to]: 'certo' },
+          fala: { tom: 'certo', texto: desafio.acerto },
+        })
+        tocar('acerto')
         onResolvido?.(limpo.current)
         return
       }
-      mudar({ fen: l.after, ultimo, fase: 'espera', ajuda: 0, marcas: { [l.to]: 'certo' }, fala: { tom: 'certo', texto: desafio.parcial ?? 'Isso! Continue.' } })
+      mudar({
+        fen: l.after,
+        ultimo,
+        fase: 'espera',
+        ajuda: 0,
+        marcas: { [l.to]: 'certo' },
+        fala: { tom: 'certo', texto: desafio.parcial ?? 'Isso! Continue.' },
+      })
       depoisDe(800, () => {
         const r = executar(l.after, resposta)
         mudar({ fen: r.after, ultimo: { de: r.from, para: r.to }, fase: 'jogando', etapa: e.etapa + 2, marcas: {} })
@@ -120,6 +137,7 @@ export function Desafio({ desafio, topo, acoes, onResolvido }: Props) {
     }
 
     limpo.current = false
+    tocar('erro')
     const ajuda = e.ajuda + 1
     const motivo =
       (e.etapa === 0 && desafio.erros?.[lance]) ||
@@ -168,39 +186,42 @@ export function Desafio({ desafio, topo, acoes, onResolvido }: Props) {
         />
       }
       base={
+        <Balao tom={e.fala?.tom}>
+          {e.fala ? (
+            <Texto>{e.fala.texto}</Texto>
+          ) : e.fase === 'preparo' ? (
+            'Toque no botão abaixo quando estiver pronto.'
+          ) : (
+            'Toque em uma peça sua para ver aonde ela pode ir. Depois toque na casa de destino.'
+          )}
+        </Balao>
+      }
+      acoes={
         <>
-          <Balao tom={e.fala?.tom}>
-            {e.fala ? (
-              <Texto>{e.fala.texto}</Texto>
-            ) : e.fase === 'preparo' ? (
-              'Toque no botão abaixo quando estiver pronto.'
-            ) : (
-              'Toque em uma peça sua para ver aonde ela pode ir. Depois toque na casa de destino.'
-            )}
-          </Balao>
-          <div className="flex flex-wrap gap-3">
-            {e.fase === 'preparo' ? (
-              <button type="button" className="botao botao-verde" onClick={verPreparo}>
-                {desafio.preparo!.botao}
-              </button>
-            ) : (
-              <>
-                {e.fase !== 'certo' && e.fase !== 'solucao' && (
-                  <button type="button" className="botao acao" onClick={pedirAjuda} disabled={!jogando}>
-                    {['Ver dica', 'Ver outra dica', 'Ver solução'][e.ajuda] ?? 'Ver solução'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={`botao ${e.fase === 'solucao' ? 'botao-verde' : 'acao'}`}
-                  onClick={reiniciar}
-                >
-                  {e.fase === 'solucao' ? 'Agora eu faço' : 'Reiniciar'}
+          {e.fase === 'preparo' ? (
+            <button type="button" className="botao botao-verde" onClick={verPreparo}>
+              {desafio.preparo!.botao}
+            </button>
+          ) : (
+            <>
+              {e.fase !== 'certo' && e.fase !== 'solucao' && (
+                <button type="button" className="botao" onClick={pedirAjuda} disabled={!jogando}>
+                  <Lightbulb aria-hidden />
+                  {['Ver dica', 'Ver outra dica', 'Ver solução'][e.ajuda] ?? 'Ver solução'}
+                  <span className="niveis" aria-hidden="true">
+                    {[1, 2, 3].map((n) => (
+                      <span key={n} data-usada={e.ajuda >= n || undefined} />
+                    ))}
+                  </span>
                 </button>
-              </>
-            )}
-            {acoes}
-          </div>
+              )}
+              <button type="button" className={`botao ${e.fase === 'solucao' ? 'botao-verde' : ''}`} onClick={reiniciar}>
+                <RotateCcw aria-hidden />
+                {e.fase === 'solucao' ? 'Agora eu faço' : 'Reiniciar'}
+              </button>
+            </>
+          )}
+          {acoes}
         </>
       }
     />

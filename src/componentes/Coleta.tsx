@@ -1,7 +1,9 @@
+import { RotateCcw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { LicaoPeca } from '../dados/tipos'
+import { tocar } from '../estado/som'
 import { porQueEIlegal } from '../xadrez/explicar'
-import { comVezDe, criarJogo, type Square } from '../xadrez/regras'
+import { PECAS, comArtigo, comVezDe, criarJogo, type Square } from '../xadrez/regras'
 import { Balao, Mesa } from './Mesa'
 import { Tabuleiro, type Seta } from './Tabuleiro'
 
@@ -12,7 +14,17 @@ const restantes = (fen: string) =>
     .filter((p) => p?.color === 'b').length
 
 /** Lição de uma peça: ela anda sozinha, sem resposta, até capturar todas as pretas. */
-export function Coleta({ licao, topo, acoes, onConcluir }: { licao: LicaoPeca; topo: ReactNode; acoes: ReactNode; onConcluir: () => void }) {
+export function Coleta({
+  licao,
+  topo,
+  acoes,
+  onConcluir,
+}: {
+  licao: LicaoPeca
+  topo: ReactNode
+  acoes: ReactNode
+  onConcluir: () => void
+}) {
   const [fen, setFen] = useState(licao.fen)
   const [ultimo, setUltimo] = useState<Seta | null>(null)
   const [selecionada, setSelecionada] = useState<Square | null>(null)
@@ -29,10 +41,8 @@ export function Coleta({ licao, topo, acoes, onConcluir }: { licao: LicaoPeca; t
       .moves({ verbose: true })
       .some((l) => l.captured)
 
-  let fala = `Toque ${licao.peca === 'q' || licao.peca === 'r' ? 'na' : 'no'} ${licao.nome.toLowerCase()} para acender todas as casas que ele alcança.`.replace(
-    'que ele',
-    licao.peca === 'q' || licao.peca === 'r' ? 'que ela' : 'que ele',
-  )
+  const ela = PECAS[licao.peca].feminino
+  let fala = `Toque ${ela ? 'na' : 'no'} ${licao.nome.toLowerCase()} para acender as casas que ${ela ? 'ela' : 'ele'} alcança.`
   if (pronto) fala = licao.conclusao
   else if (aviso) fala = aviso
   else if (travado) fala = 'O peão passou direto e não volta. Recomece e procure a captura na diagonal.'
@@ -64,33 +74,38 @@ export function Coleta({ licao, topo, acoes, onConcluir }: { licao: LicaoPeca; t
             setUltimo({ de: l.from, para: l.to })
             setSelecionada(null)
             setAviso(null)
-            if (!restantes(nova)) onConcluir()
+            if (restantes(nova)) return
+            tocar('acerto')
+            onConcluir()
           }}
           onIlegal={(de, para) => {
             const p = criarJogo(fen).get(de)
-            setAviso(p?.type === licao.peca ? porQueEIlegal(fen, de, para) : `Nesta lição, só ${licao.peca === 'n' ? 'o cavalo' : 'a peça da lição'} anda.`)
+            setAviso(p?.type === licao.peca ? porQueEIlegal(fen, de, para) : `Nesta lição, só ${comArtigo(licao.peca)} anda.`)
           }}
         />
       }
       base={
         <>
-          <Balao tom={pronto ? 'certo' : aviso || travado ? 'dica' : 'creme'}>{fala}</Balao>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              className="botao acao"
-              disabled={fen === licao.fen}
-              onClick={() => {
-                setFen(licao.fen)
-                setUltimo(null)
-                setSelecionada(null)
-                setAviso(null)
-              }}
-            >
-              Recomeçar
-            </button>
-            {acoes}
-          </div>
+          <Balao tom={pronto ? 'certo' : aviso || travado ? 'dica' : 'neutro'}>{fala}</Balao>
+        </>
+      }
+      acoes={
+        <>
+          <button
+            type="button"
+            className="botao"
+            disabled={fen === licao.fen}
+            onClick={() => {
+              setFen(licao.fen)
+              setUltimo(null)
+              setSelecionada(null)
+              setAviso(null)
+            }}
+          >
+            <RotateCcw aria-hidden />
+            Recomeçar
+          </button>
+          {acoes}
         </>
       }
     />

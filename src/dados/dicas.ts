@@ -21,7 +21,7 @@ export const DICAS: Dica[] = [
   {
     titulo: 'Não mova a mesma peça duas vezes na abertura',
     texto: 'Cada lance no começo deve acordar uma peça nova. Se você passeia com uma só, as outras ficam dormindo.',
-    exemplo: 'Cavalo em f3, bispo em c4 e roque: três lances, três peças em jogo.',
+    exemplo: 'Com cavalo em f3, bispo em c4 e roque, em três lances você já tem três peças em jogo.',
     fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3',
     setas: [{ de: 'g1', para: 'f3' }, { de: 'f1', para: 'c4' }],
   },
@@ -34,7 +34,7 @@ export const DICAS: Dica[] = [
   },
   {
     titulo: 'Antes de mover, pergunte: o que meu adversário pode capturar?',
-    texto: 'Imagine o lance feito e olhe o tabuleiro do outro lado. Dois segundos de atenção salvam uma dama.',
+    texto: 'Imagine o lance feito e olhe o tabuleiro do outro lado. Leva dois segundos e evita que você perca uma dama.',
     exemplo: 'Se a dama fosse para e5, o cavalo de c6 a capturaria.',
     fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3',
     setas: [{ de: 'c6', para: 'e5' }],
@@ -49,8 +49,8 @@ export const DICAS: Dica[] = [
   },
   {
     titulo: 'Troque quando estiver ganhando material',
-    texto: 'Se você tem mais pontos em peças, cada troca deixa sua vantagem maior. Com menos peças, sobra menos perigo.',
-    exemplo: 'Torre a mais? Troque as damas e vença com calma.',
+    texto: 'Se você tem mais pontos em peças, cada troca deixa sua vantagem maior. Com menos peças no tabuleiro, o adversário tem menos chances de virar o jogo.',
+    exemplo: 'Aqui você tem uma torre a mais. Troque as damas e vença com calma.',
     fen: '4k3/3q1ppp/8/8/8/8/3Q1PPP/5RK1 w - - 0 1',
     setas: [{ de: 'd2', para: 'd7' }],
   },

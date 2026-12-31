@@ -10,9 +10,7 @@ export const COLUNAS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const
 export const FEN_INICIAL = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
 /** Todas as casas, de a8 até h1 (ordem de leitura com as brancas embaixo). */
-export const CASAS: Square[] = [8, 7, 6, 5, 4, 3, 2, 1].flatMap((l) =>
-  COLUNAS.map((c) => `${c}${l}` as Square),
-)
+export const CASAS: Square[] = [8, 7, 6, 5, 4, 3, 2, 1].flatMap((l) => COLUNAS.map((c) => `${c}${l}` as Square))
 
 type Info = { nome: string; artigo: 'o' | 'a'; letra: string; valor: number; feminino: boolean }
 
@@ -33,8 +31,7 @@ export const comArtigo = (t: PieceSymbol) => `${PECAS[t].artigo} ${PECAS[t].nome
 /** "uma torre", "um cavalo" */
 export const comArtigoIndefinido = (t: PieceSymbol) => `${PECAS[t].feminino ? 'uma' : 'um'} ${PECAS[t].nome}`
 /** "Torre branca" */
-export const nomeCompleto = (t: PieceSymbol, cor: Color) =>
-  maiuscula(`${PECAS[t].nome} ${nomeCor(cor, PECAS[t].feminino)}`)
+export const nomeCompleto = (t: PieceSymbol, cor: Color) => maiuscula(`${PECAS[t].nome} ${nomeCor(cor, PECAS[t].feminino)}`)
 
 export const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export const pontos = (n: number) => `${n} ${n === 1 ? 'ponto' : 'pontos'}`
@@ -83,14 +80,11 @@ export function placar(historico: Move[], jogo: Chess) {
   capturas.w.sort(ordem)
   capturas.b.sort(ordem)
   let saldoBrancas = 0
-  for (const linha of jogo.board())
-    for (const p of linha) if (p) saldoBrancas += (p.color === 'w' ? 1 : -1) * PECAS[p.type].valor
+  for (const linha of jogo.board()) for (const p of linha) if (p) saldoBrancas += (p.color === 'w' ? 1 : -1) * PECAS[p.type].valor
   return { capturas, saldoBrancas }
 }
 
-export type Fim =
-  | { tipo: 'mate'; vencedor: Color }
-  | { tipo: 'afogamento' | 'repeticao' | 'material' | 'cinquenta' }
+export type Fim = { tipo: 'mate'; vencedor: Color } | { tipo: 'afogamento' | 'repeticao' | 'material' | 'cinquenta' }
 
 export function verificarFim(jogo: Chess): Fim | null {
   if (jogo.isCheckmate()) return { tipo: 'mate', vencedor: jogo.turn() === 'w' ? 'b' : 'w' }
@@ -100,4 +94,3 @@ export function verificarFim(jogo: Chess): Fim | null {
   if (jogo.isDrawByFiftyMoves()) return { tipo: 'cinquenta' }
   return null
 }
-

@@ -36,15 +36,13 @@ export function porQueEBom(antes: Chess, l: Move): string {
   if (l.captured) {
     const alvo = comArtigo(l.captured)
     const vale = pontos(PECAS[l.captured].valor)
-    if (!depois.attackers(l.to, oposta(eu)).length)
-      return `Captura ${alvo}, que estava sem proteção. São ${vale} de graça.`
+    if (!depois.attackers(l.to, oposta(eu)).length) return `Captura ${alvo}, que estava sem proteção. São ${vale} de graça.`
     if (PECAS[l.captured].valor > PECAS[l.piece].valor)
       return `Captura ${alvo} (${vale}) arriscando só ${seu(l.piece)} (${pontos(PECAS[l.piece].valor)}).`
-    return `Captura ${alvo} e abre espaço para suas peças, em uma troca que não prejudica você.`
+    return `Captura ${alvo} e abre espaço para suas peças, em uma troca justa.`
   }
   if (antes.isCheck()) return 'Tira o seu rei do xeque da forma mais segura.'
-  if (l.isKingsideCastle() || l.isQueensideCastle())
-    return 'Faz o roque: o rei vai para um canto seguro e a torre entra no jogo.'
+  if (l.isKingsideCastle() || l.isQueensideCastle()) return 'Faz o roque: o rei vai para um canto seguro e a torre entra no jogo.'
   if (emPerigo(antes, l.from)) return `Salva ${seu(l.piece)}, que estava em perigo em ${l.from}.`
   const salva = CASAS.find((c) => c !== l.from && antes.get(c)?.color === eu && emPerigo(antes, c) && !emPerigo(depois, c))
   if (salva) return `Protege ${seu(antes.get(salva)!.type)} em ${salva}, que estava em perigo.`
@@ -122,4 +120,22 @@ export function avisoDePerda(l: Move): string | null {
     .sort((a, b) => valorReal(a.piece) - valorReal(b.piece))[0]
   if (!quem) return null
   return `Em ${l.to}, ${seu(l.promotion ?? l.piece)} pode ser ${PECAS[l.promotion ?? l.piece].feminino ? 'capturada' : 'capturado'} por ${comArtigoIndefinido(quem.piece)}.`
+}
+
+/** O que deu errado em um lance da partida e o que teria sido melhor. */
+export function explicarMomento(fen: string, jogado: string, melhor: string) {
+  const antes = criarJogo(fen)
+  const ruim = criarJogo(fen).move(jogado)
+  const bom = criarJogo(fen).move(melhor)
+  const depois = criarJogo(ruim.after)
+  const mate = depois.moves({ verbose: true }).find((r) => r.san.endsWith('#'))
+  const solta = CASAS.filter((c) => depois.get(c)?.color === ruim.color && emPerigo(depois, c)).sort(
+    (a, b) => PECAS[depois.get(b)!.type].valor - PECAS[depois.get(a)!.type].valor,
+  )[0]
+  let problema = 'Havia uma chance bem melhor nessa posição.'
+  if (bom.san.endsWith('#')) problema = 'Você tinha um xeque-mate aqui.'
+  else if (mate) problema = `Depois desse lance, o adversário podia dar xeque-mate com ${comArtigo(mate.piece)} em ${mate.to}.`
+  else if (solta === ruim.to) problema = avisoDePerda(ruim) ?? problema
+  else if (solta) problema = `${maiuscula(seu(depois.get(solta)!.type))} em ${solta} ficou em perigo.`
+  return { problema, melhor: bom, motivo: porQueEBom(antes, bom) }
 }

@@ -1,60 +1,84 @@
+import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { apagarProgresso, resumo, useProgresso } from '../estado/progresso'
+import { Festa } from '../componentes/Festa'
+import { Marca, Passeio } from '../componentes/Passeio'
+import { apagarProgresso, proximaAtividade, resumo, useProgresso } from '../estado/progresso'
 
 export function Rodape() {
-  const { feitas, total } = resumo(useProgresso())
+  const progresso = useProgresso()
+  const { feitas, total } = resumo(progresso)
+  const proxima = proximaAtividade(progresso)
   const [confirmar, setConfirmar] = useState(false)
   return (
-    <footer className="faixa bg-fundo-escuro">
-      <div className="miolo grid gap-10 min-[56rem]:grid-cols-[1.2fr_1fr]">
-        <div className="max-w-[52ch]">
-          <h2 className="text-3xl!">Xadrez Fácil</h2>
-          <p className="mt-3">
-            Um lugar calmo para sair do zero e chegar à primeira partida completa. Uma regra por vez, sempre com a mão no
-            tabuleiro.
+    <footer className="faixa faixa-escura">
+      <div className="miolo grid items-center gap-x-16 gap-y-10 min-[56rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div>
+          <h2>Seu passeio do cavalo</h2>
+          <p className="chamada">
+            Um cavalo consegue visitar as 64 casas do tabuleiro, uma vez cada, e voltar ao começo. Este desenho é um desses
+            caminhos. A cada atividade que você termina, o cavalo avança nele.
           </p>
-          <a href="#jogar" className="botao botao-verde mt-6">
-            Jogar agora
-          </a>
-        </div>
-        <div className="space-y-3">
-          <p>
-            <strong className="text-texto">
-              Seu progresso: {feitas} de {total} atividades.
-            </strong>{' '}
-            Ele fica salvo só neste navegador. Se você limpar os dados ou trocar de aparelho, começa de novo.
+          <p className="mt-7 font-titulo text-3xl font-bold text-texto">
+            {feitas} de {total} atividades
           </p>
-          {feitas > 0 && (
-            <div className="flex flex-wrap items-center gap-3">
-              {confirmar ? (
-                <>
-                  <span className="text-texto">Apagar tudo? Não dá para voltar atrás.</span>
-                  <button
-                    type="button"
-                    className="botao bg-vermelho text-white"
-                    onClick={() => {
-                      apagarProgresso()
-                      setConfirmar(false)
-                    }}
-                  >
-                    Sim, apagar
-                  </button>
-                  <button type="button" className="botao botao-claro" onClick={() => setConfirmar(false)}>
-                    Cancelar
-                  </button>
-                </>
-              ) : (
-                <button type="button" className="botao botao-claro" onClick={() => setConfirmar(true)}>
-                  Apagar meu progresso
+          <p className="mt-2">
+            {proxima ? `A próxima é “${proxima.nome}”.` : 'O cavalo voltou para casa. Você fez tudo o que há por aqui.'}
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            {confirmar ? (
+              <>
+                <span className="w-full text-texto">Apagar tudo? Não dá para voltar atrás.</span>
+                <button
+                  type="button"
+                  className="botao botao-perigo"
+                  onClick={() => {
+                    apagarProgresso()
+                    setConfirmar(false)
+                  }}
+                >
+                  Sim, apagar
                 </button>
-              )}
-            </div>
-          )}
-          <p className="text-base">
-            Créditos: regras conferidas pela biblioteca chess.js. Letras em Rubik e desenho das peças da fonte DejaVu Sans, ambas
-            de uso livre.
-          </p>
+                <button type="button" className="botao" onClick={() => setConfirmar(false)}>
+                  Cancelar
+                </button>
+              </>
+            ) : (
+              <>
+                <a href={`#${proxima?.secao ?? 'jogar'}`} className="botao botao-verde">
+                  {!proxima ? 'Jogar uma partida' : feitas ? 'Continuar' : 'Começar'}
+                </a>
+                {feitas > 0 && (
+                  <button type="button" className="botao" onClick={() => setConfirmar(true)}>
+                    <Trash2 aria-hidden />
+                    Apagar meu progresso
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         </div>
+        <div className="relative mx-auto w-full max-w-xl">
+          <Passeio parte={feitas / total} />
+          {!proxima && <Festa />}
+        </div>
+      </div>
+
+      <div className="miolo mt-[clamp(3.5rem,7vw,6rem)] grid gap-x-16 gap-y-8 border-t border-white/12 pt-9 text-base min-[56rem]:grid-cols-3">
+        <div>
+          <p className="flex items-center gap-2.5 font-titulo text-xl font-extrabold tracking-tight text-texto">
+            <Marca />
+            Xadrez Fácil
+          </p>
+          <p className="mt-3">Um site para quem nunca jogou aprender uma regra por vez e chegar à primeira partida completa.</p>
+        </div>
+        <p>
+          Seu progresso e a partida em andamento ficam salvos só neste navegador. O site não usa cookies e não envia nada para
+          ninguém. Se você limpar os dados ou trocar de aparelho, começa de novo.
+        </p>
+        <p>
+          Créditos: regras conferidas pela biblioteca chess.js. Letras Gabarito e Inter, ícones Lucide e peças da fonte DejaVu
+          Sans, todos de uso livre.
+        </p>
       </div>
     </footer>
   )
