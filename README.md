@@ -4,12 +4,15 @@ Site em português que ensina xadrez a quem nunca jogou, das regras à primeira 
 
 ## O que tem
 
+Cada item abaixo é uma aba com endereço próprio (`#jogar`, `#pecas`, `#licoes`, `#exercicios`, `#dicas`). Sem nada no endereço, abre o início. Trocar de aba não interrompe a partida.
+
+- **Início**: tabuleiro para experimentar, atalho para continuar de onde parou e o progresso de cada aba.
 - **Jogar**: partida contra o computador (Fácil e Médio), com dica explicada, desfazer, virar tabuleiro, capturas, barra de vantagem e lista de lances em português. Tocar em um lance da lista mostra aquela posição, sem mexer na partida. No fim, "Rever meus erros" mostra até três lances que custaram caro, o que era melhor e por quê, e deixa jogar de novo a partir dali. A partida em andamento volta depois de recarregar.
 - **Aprender as peças**: 6 peças e 3 lances especiais (roque, promoção, en passant), cada um com tabuleiro interativo.
 - **Lições**: trilha de 6 lições. Cada tela traz uma ideia e pede uma ação no tabuleiro.
-- **Exercícios**: 8 posições com dica progressiva e uma revisão espaçada com 12 cartões de 1 lance.
+- **Exercícios**: 8 posições com dica progressiva e, ao lado, uma revisão espaçada com 12 cartões de 1 lance.
 - **Dicas**: 6 ideias curtas com exemplo no tabuleiro.
-- **Seu passeio do cavalo**: o progresso desenhado como um cavalo que visita as 64 casas.
+- **Seu passeio do cavalo**, no início: o progresso desenhado como um cavalo que visita as 64 casas.
 
 ## Rodar
 
@@ -50,8 +53,8 @@ O segundo também confere acessibilidade (axe-core, WCAG AA), bloqueio de script
 | `src/dados` | Textos, posições e soluções. Para mudar ou criar lições e exercícios, mexa só aqui. |
 | `src/xadrez` | `regras.ts` (ponte com o chess.js), `motor.ts` (o computador), `explicar.ts` (por que um lance é bom ou ruim), `pensador.ts` (faz a conta fora da tela, para nada travar) |
 | `src/componentes` | `Tabuleiro.tsx`, usado no site inteiro, e as telas de tarefa montadas sobre ele |
-| `src/secoes` | Uma seção da página por arquivo |
-| `src/estado` | Progresso, partida em andamento e som |
+| `src/secoes` | Uma tela por arquivo. Nomes e ícones do menu ficam em `abas.tsx` |
+| `src/estado` | Aba aberta, progresso, partida em andamento e som |
 | `arte` | O pôster "Salto contínuo" e a ideia visual por trás dele |
 | `scripts` | Geram a fonte das peças e o pôster |
 

@@ -90,6 +90,12 @@ export function registrarRevisao(id: string, acertou: boolean, agora = Date.now(
   salvar({ ...atual, revisao: { ...atual.revisao, [id]: proximaRevisao(atual.revisao[id], acertou, agora) } })
 }
 
+/** O mesmo, só de uma aba. */
+export function resumoDe(p: Progresso, tipo: 'pecas' | 'licoes' | 'exercicios') {
+  const itens = ATIVIDADES.find(([t]) => t === tipo)![1]
+  return { feitas: itens.filter((i) => p[tipo].includes(i.id)).length, total: itens.length }
+}
+
 /** Quantas atividades existem e quantas já foram feitas, no site todo. */
 export function resumo(p: Progresso) {
   let feitas = 0

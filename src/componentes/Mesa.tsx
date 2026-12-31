@@ -54,7 +54,7 @@ export function Barra({ feitas, total, rotulo }: { feitas: number; total: number
   )
 }
 
-/** Título de seção: ícone, nome, uma frase e, se houver, o placar do que já foi feito. */
+/** Título da tela: ícone, nome, uma frase e, se houver, o placar do que já foi feito. */
 export function Cabeca({
   id,
   icone,
@@ -71,10 +71,10 @@ export function Cabeca({
   return (
     <div className="cabeca">
       <div>
-        <h2 id={id}>
+        <h1 id={id} tabIndex={-1} className="outline-none">
           {icone}
           {titulo}
-        </h2>
+        </h1>
         {children && <p>{children}</p>}
       </div>
       {placar && (

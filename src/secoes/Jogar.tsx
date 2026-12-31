@@ -21,6 +21,7 @@ import { Balao, Cabeca } from '../componentes/Mesa'
 import { Peca } from '../componentes/Peca'
 import { Retrato, type Personagem } from '../componentes/Retrato'
 import { Tabuleiro, type Selo, type Seta } from '../componentes/Tabuleiro'
+import { useAba } from '../estado/aba'
 import { Termo } from '../componentes/Texto'
 import { lerPartida, salvarPartida, usePartida } from '../estado/partida'
 import { tocar } from '../estado/som'
@@ -41,6 +42,7 @@ import {
   type Move,
   type Square,
 } from '../xadrez/regras'
+import { MENU } from './abas'
 
 const NIVEIS: Record<Nivel, { nome: string; nivel: string; texto: string }> = {
   facil: { nome: 'Peãozinho', nivel: 'Fácil', texto: 'Acerta bastante, mas se distrai como um iniciante.' },
@@ -244,12 +246,13 @@ export function Jogar() {
   const anterior = p.historico[n - 1] as Move | undefined
   const destacado = momento ? n : n - 1
 
+  const aberta = useAba() === 'jogar'
   const lista = useRef<HTMLOListElement>(null)
   useEffect(() => {
-    // A lista acompanha o lance que está no tabuleiro.
+    // A lista acompanha o lance que está no tabuleiro. Escondida, ela perde a rolagem; por isso refaz ao reabrir.
     const atual = lista.current?.querySelector<HTMLElement>('[aria-current]')
     if (atual) lista.current!.scrollTop = atual.offsetTop - lista.current!.clientHeight / 2
-  }, [destacado, total])
+  }, [destacado, total, aberta])
 
   const { capturas, saldoBrancas } = placar(p.historico.slice(0, n), criarJogo(fen))
   const computador = humano === 'w' ? 'b' : 'w'
@@ -320,7 +323,7 @@ export function Jogar() {
           {total
             ? 'Sua partida continua na outra aba até você começar uma nova.'
             : escolha.cor === 'w'
-              ? 'Escolha com quem jogar e toque no botão verde. Se preferir, mova uma peça branca e a partida já começa.'
+              ? 'Escolha com quem jogar e toque no botão verde. Ou mova uma peça branca e a partida já começa.'
               : 'As brancas sempre começam. Toque no botão verde e o computador faz o primeiro lance.'}
         </Balao>
       )
@@ -432,10 +435,12 @@ export function Jogar() {
           id,
           corpo: (
             <>
-              <Retrato quem={id} className="mb-1.5 size-18" />
-              <span className="font-titulo font-bold text-texto">{NIVEIS[id].nivel}</span>
-              <span className="text-base font-medium text-texto">{NIVEIS[id].nome}</span>
-              <span className="text-base leading-snug">{NIVEIS[id].texto}</span>
+              <Retrato quem={id} className="size-16" />
+              <span className="grid gap-0.5">
+                <span className="font-titulo font-bold text-texto">{NIVEIS[id].nivel}</span>
+                <span className="text-base leading-tight font-medium text-texto">{NIVEIS[id].nome}</span>
+                <span className="text-base leading-snug">{NIVEIS[id].texto}</span>
+              </span>
             </>
           ),
         }))}
@@ -460,7 +465,6 @@ export function Jogar() {
       <button type="button" className="botao botao-verde botao-grande" onClick={() => comecar(escolha)}>
         Começar partida
       </button>
-      <p className="text-base">A barra junto do tabuleiro mostra quem está melhor: quanto mais clara, melhor para as brancas.</p>
     </>
   )
 
@@ -519,128 +523,133 @@ export function Jogar() {
                 </button>
               ))}
             </div>
-            <p className="text-base leading-normal">
-              R é rei, D é dama, T é torre, B é bispo e C é cavalo. Sem letra é peão. x é captura, + é <Termo k="xeque" />, # é
-              xeque-mate e O-O é <Termo k="roque" />.
-            </p>
           </>
         )}
+        <details className="ajuda">
+          <summary>
+            <ChevronRight aria-hidden />
+            Como ler os lances e a barra
+          </summary>
+          <p>
+            R é rei, D é dama, T é torre, B é bispo e C é cavalo. Sem letra é peão. x é captura, + é <Termo k="xeque" />, # é
+            xeque-mate e O-O é <Termo k="roque" />.
+          </p>
+          <p>A barra junto do tabuleiro mostra quem está melhor: quanto mais clara, melhor para as brancas.</p>
+        </details>
       </div>
       {comandosDaRevisao || comandos}
     </>
   )
 
   return (
-    <section id="jogar" className="faixa" aria-labelledby="t-jogar">
-      <div className="miolo">
-        <Cabeca id="t-jogar" icone={<ChessPawn className="icone text-verde" aria-hidden />} titulo="Jogue contra o computador">
-          O objetivo é dar <Termo k="xeque-mate" />: atacar o rei adversário de um jeito que ele não consiga escapar. Se travar,
-          peça uma dica. Se errar, desfaça o lance (a sua jogada).
-        </Cabeca>
-        <div className="mesa">
-          <div className="tab ponta-a-ponta">
-            {lado(virado ? 'w' : 'b')}
-            <div className="com-vantagem">
-              <Vantagem fen={fen} virado={virado} />
-              <div className="relative min-w-0">
-                <Tabuleiro
-                  fen={fen}
-                  rotulo={`Partida contra o computador. Você joga com as ${CORES[humano].toLowerCase()}.`}
-                  jogaCom={p.fim || p.pensando || seguinte || typeof revisao === 'number' ? null : humano}
-                  virado={virado}
-                  ultimo={!momento && anterior ? { de: anterior.from, para: anterior.to } : null}
-                  selos={selos}
-                  setas={
-                    errado && licao
-                      ? [
-                          { de: errado.from, para: errado.to, tom: 'ruim' },
-                          { de: licao.melhor.from, para: licao.melhor.to, tom: 'boa' },
-                        ]
-                      : dica && dica !== 'pensando'
-                        ? [dica.seta]
-                        : []
-                  }
-                  onLance={(l) => {
-                    limpar()
-                    setComecou(true)
-                    setAba('partida')
-                    p.jogar(l)
-                  }}
-                  onSelecao={(c) => c && setAviso(null)}
-                  onIlegal={(de, para) => setAviso(porQueEIlegal(p.fen, de, para))}
-                />
-                {fim && !fimFechado && (
-                  <div className="absolute inset-0 z-10 grid place-items-center rounded-[0.3rem] bg-black/45 p-3">
-                    {venceu && <Festa />}
-                    <div
-                      ref={cartaoFim}
-                      tabIndex={-1}
-                      role="dialog"
-                      aria-labelledby="t-fim"
-                      className="fim painel relative z-12 w-full max-w-sm p-5 text-center shadow-2xl outline-none max-[24rem]:p-3 sm:p-6"
+    <div className="miolo">
+      <Cabeca id="t-jogar" icone={MENU.jogar.icone} titulo="Jogue contra o computador">
+        O objetivo é dar <Termo k="xeque-mate" />: atacar o rei adversário de um jeito que ele não consiga escapar. Se travar,
+        peça uma dica. Se errar, desfaça o lance (a sua jogada).
+      </Cabeca>
+      <div className="mesa">
+        <div className="tab ponta-a-ponta">
+          {lado(virado ? 'w' : 'b')}
+          <div className="com-vantagem">
+            <Vantagem fen={fen} virado={virado} />
+            <div className="relative min-w-0">
+              <Tabuleiro
+                fen={fen}
+                rotulo={`Partida contra o computador. Você joga com as ${CORES[humano].toLowerCase()}.`}
+                jogaCom={p.fim || p.pensando || seguinte || typeof revisao === 'number' ? null : humano}
+                virado={virado}
+                ultimo={!momento && anterior ? { de: anterior.from, para: anterior.to } : null}
+                selos={selos}
+                setas={
+                  errado && licao
+                    ? [
+                        { de: errado.from, para: errado.to, tom: 'ruim' },
+                        { de: licao.melhor.from, para: licao.melhor.to, tom: 'boa' },
+                      ]
+                    : dica && dica !== 'pensando'
+                      ? [dica.seta]
+                      : []
+                }
+                onLance={(l) => {
+                  limpar()
+                  setComecou(true)
+                  setAba('partida')
+                  p.jogar(l)
+                }}
+                onSelecao={(c) => c && setAviso(null)}
+                onIlegal={(de, para) => setAviso(porQueEIlegal(p.fen, de, para))}
+              />
+              {fim && !fimFechado && (
+                <div className="absolute inset-0 z-10 grid place-items-center rounded-[0.3rem] bg-black/45 p-3">
+                  {venceu && <Festa />}
+                  <div
+                    ref={cartaoFim}
+                    tabIndex={-1}
+                    role="dialog"
+                    aria-labelledby="t-fim"
+                    className="fim painel relative z-12 w-full max-w-sm p-5 text-center shadow-2xl outline-none max-[24rem]:p-3 sm:p-6"
+                  >
+                    <p
+                      id="t-fim"
+                      className="font-titulo text-xl leading-tight font-extrabold text-balance text-texto sm:text-2xl"
                     >
-                      <p
-                        id="t-fim"
-                        className="font-titulo text-xl leading-tight font-extrabold text-balance text-texto sm:text-2xl"
-                      >
-                        {fim.titulo}
-                      </p>
-                      <div className="mt-4 flex items-center justify-center gap-4 max-[30rem]:hidden" aria-hidden="true">
-                        {(['voce', nivel] as const).map((quem) => (
-                          <Retrato
-                            key={quem}
-                            quem={quem}
-                            className={`size-16 ${p.fim?.tipo === 'mate' && (quem === 'voce') === venceu ? 'outline-4 outline-verde' : ''}`}
-                          />
-                        ))}
-                      </div>
-                      <p className="mt-3 text-base leading-snug max-[24rem]:mt-1.5">{fim.resumo}</p>
-                      <div className="mt-4 grid grid-cols-2 gap-2.5 max-[24rem]:mt-2.5 max-[24rem]:gap-2">
-                        <button type="button" className="botao botao-verde col-span-2" onClick={rever}>
-                          <ListChecks aria-hidden />
-                          Rever meus erros
-                        </button>
-                        <button type="button" className="botao px-2!" onClick={() => comecar({ cor: humano, nivel })}>
-                          Jogar de novo
-                        </button>
-                        <button type="button" className="botao px-2!" onClick={() => setFimFechado(true)}>
-                          Ver tabuleiro
-                        </button>
-                      </div>
+                      {fim.titulo}
+                    </p>
+                    <div className="mt-4 flex items-center justify-center gap-4 max-[30rem]:hidden" aria-hidden="true">
+                      {(['voce', nivel] as const).map((quem) => (
+                        <Retrato
+                          key={quem}
+                          quem={quem}
+                          className={`size-16 ${p.fim?.tipo === 'mate' && (quem === 'voce') === venceu ? 'outline-4 outline-verde' : ''}`}
+                        />
+                      ))}
+                    </div>
+                    <p className="mt-3 text-base leading-snug max-[24rem]:mt-1.5">{fim.resumo}</p>
+                    <div className="mt-4 grid grid-cols-2 gap-2.5 max-[24rem]:mt-2.5 max-[24rem]:gap-2">
+                      <button type="button" className="botao botao-verde col-span-2" onClick={rever}>
+                        <ListChecks aria-hidden />
+                        Rever meus erros
+                      </button>
+                      <button type="button" className="botao px-2!" onClick={() => comecar({ cor: humano, nivel })}>
+                        Jogar de novo
+                      </button>
+                      <button type="button" className="botao px-2!" onClick={() => setFimFechado(true)}>
+                        Ver tabuleiro
+                      </button>
                     </div>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
-            {lado(virado ? 'b' : 'w')}
           </div>
+          {lado(virado ? 'b' : 'w')}
+        </div>
 
-          <div className="base jogo">
-            <div className="abas">
-              <button type="button" aria-pressed={aba === 'partida'} onClick={() => setAba('partida')} disabled={!comecou}>
-                <ChessPawn className="icone" aria-hidden />
-                Partida
-              </button>
-              <button
-                type="button"
-                aria-pressed={aba === 'nova'}
-                onClick={() => {
-                  setEscolha({ cor: humano, nivel })
-                  setAba('nova')
-                }}
-              >
-                <Plus aria-hidden />
-                Nova partida
-              </button>
-            </div>
-            <div className="corpo">
-              {situacao()}
-              {aba === 'nova' ? abaNova : abaPartida}
-            </div>
+        <div className="base jogo">
+          <div className="abas">
+            <button type="button" aria-pressed={aba === 'partida'} onClick={() => setAba('partida')} disabled={!comecou}>
+              <ChessPawn className="icone" aria-hidden />
+              Partida
+            </button>
+            <button
+              type="button"
+              aria-pressed={aba === 'nova'}
+              onClick={() => {
+                setEscolha({ cor: humano, nivel })
+                setAba('nova')
+              }}
+            >
+              <Plus aria-hidden />
+              Nova partida
+            </button>
+          </div>
+          <div className="corpo">
+            {situacao()}
+            {aba === 'nova' ? abaNova : abaPartida}
           </div>
         </div>
       </div>
-    </section>
+    </div>
   )
 }
 

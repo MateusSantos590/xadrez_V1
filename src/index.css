@@ -3,6 +3,7 @@
  * - A organização segue a dos grandes sites de xadrez: menu com ícones na lateral, tabuleiro grande,
  *   painel escuro ao lado, botões verdes com relevo. No celular o menu vira abas no pé da tela.
  *   Nome, marca, personagens e desenho das peças são próprios.
+ * - Cada aba é uma tela. O tabuleiro é medido pela altura da janela (--tab), para a tela caber sem rolar.
  * - Um fundo só, marrom quente. O que se destaca é painel (mais escuro) ou botão (mais claro).
  * - Cada seção tem uma cor de ícone; o resto da cor fica para o tabuleiro e para o verde de ação.
  * - Montserrat nos títulos e botões, Inter no texto corrido. Tudo embutido, assim como as peças.
@@ -98,8 +99,7 @@
     color: var(--color-tinta);
   }
   h1,
-  h2,
-  h3 {
+  h2 {
     font-family: var(--font-titulo);
     color: var(--color-texto);
     font-weight: 800;
@@ -112,9 +112,6 @@
     font-size: clamp(2.1rem, 3.3vw, 3.3rem);
   }
   h2 {
-    font-size: clamp(1.6rem, 2.6vw, 2.2rem);
-  }
-  h3 {
     font-size: clamp(1.25rem, 1.7vw, 1.45rem);
     font-weight: 700;
     line-height: 1.15;
@@ -209,6 +206,7 @@
     color: var(--color-texto);
     background: var(--color-painel);
   }
+  .menu [data-aba='inicio'],
   .menu .longo,
   .andamento,
   .lateral .convite {
@@ -276,9 +274,12 @@
       flex-direction: column;
       gap: 0.15rem;
     }
+    .menu [data-aba='inicio'] {
+      display: block;
+    }
     .menu a {
       height: auto;
-      min-height: 4rem;
+      min-height: 3.7rem;
       border-radius: var(--radius-item);
       font-size: 0.8125rem;
       color: var(--color-texto-suave);
@@ -365,13 +366,59 @@
 
   .faixa {
     position: relative;
-    padding-block: clamp(1.75rem, 3.6vw, 3.25rem);
+    padding-block: clamp(1.4rem, 2.4vw, 2rem);
     padding-inline: var(--lado);
   }
   .miolo {
     position: relative;
     max-width: 80rem;
     margin-inline: auto;
+  }
+  /*
+   * Uma aba por vez. --sobra é a altura que a tela gasta fora do tabuleiro (título, escolhas, nomes);
+   * o que resta da janela é o lado do tabuleiro.
+   */
+  main {
+    min-height: calc(100svh - 3.75rem - var(--abas));
+  }
+  .tela {
+    --sobra: 13rem;
+    animation: abrir 0.2s;
+  }
+  #inicio {
+    --sobra: 17rem;
+  }
+  #jogar {
+    --sobra: 16.5rem;
+  }
+  #pecas {
+    --sobra: 19rem;
+  }
+  #licoes {
+    --sobra: 14.5rem;
+  }
+  @keyframes abrir {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (width >= 56rem) {
+    .tela {
+      --tab: clamp(27rem, 100svh - var(--sobra), 52rem);
+    }
+    /* A mesma largura em todas as abas: o título não pula de lugar ao trocar. */
+    .miolo {
+      max-width: calc(clamp(27rem, 100svh - 13rem, 52rem) + 32rem);
+    }
+  }
+  @media (width >= 64rem) {
+    main {
+      min-height: 100svh;
+    }
+  }
+  .maior {
+    font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+    font-weight: 800;
   }
   .painel {
     border-radius: var(--radius-painel);
@@ -383,30 +430,45 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem 3rem;
-    margin-bottom: 1.5rem;
+    gap: 0.8rem 3rem;
+    margin-bottom: 1.25rem;
   }
-  .cabeca h2 {
+  .cabeca h1 {
+    font-size: clamp(1.3rem, 2.4vw, 2rem);
     display: flex;
     align-items: center;
     gap: 0.75rem;
   }
-  .cabeca h2 > svg {
+  .cabeca h1 > svg {
     flex: none;
     width: 1.25em;
     height: 1.25em;
   }
   .cabeca p {
-    max-width: 66ch;
+    max-width: 76ch;
     text-wrap: pretty;
-    margin-top: 0.6rem;
+    margin-top: 0.5rem;
+    line-height: 1.5;
   }
   .cabeca .placar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem 1rem;
     width: 100%;
-    max-width: 17rem;
+  }
+  @media (width >= 56rem) {
+    .cabeca {
+      flex-wrap: nowrap;
+    }
+    .cabeca .placar {
+      flex: none;
+      grid-template-columns: minmax(0, 1fr);
+      width: 15rem;
+    }
   }
   .cabeca .placar p {
-    margin: 0 0 0.5rem;
+    margin: 0;
     font-weight: 600;
     color: var(--color-texto);
   }
@@ -448,11 +510,9 @@
   @media (width >= 56rem) {
     .mesa {
       --folga: clamp(1rem, 1.6vw, 1.5rem);
-      grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, var(--tab)) minmax(19rem, 1fr);
       grid-template-rows: auto 1fr;
       gap: 0 clamp(0.9rem, 1.6vw, 1.5rem);
-      max-width: calc((100svh - 3rem) * 1.7);
-      margin-inline: auto;
     }
     .mesa::before {
       content: '';
@@ -481,7 +541,7 @@
   .ponta-a-ponta {
     width: 100%;
     min-width: 0;
-    max-width: 42rem;
+    max-width: 52rem;
     justify-self: center;
   }
   @media (width >= 40rem) and (width < 56rem) {
@@ -999,12 +1059,24 @@
     display: grid;
     justify-items: center;
     align-content: start;
-    gap: 0.2rem;
-    padding: 0.8rem 0.6rem;
+    gap: 0.5rem;
+    padding: 0.7rem 0.6rem;
     border-radius: var(--radius-item);
     background: var(--sutil);
     text-align: center;
     cursor: pointer;
+  }
+  .jogo > .corpo {
+    container-type: inline-size;
+  }
+  @container (width >= 29rem) {
+    .escolha:has(.retrato) {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: start;
+      gap: 0.9rem;
+      padding: 0.8rem;
+      text-align: left;
+    }
   }
   .escolha:hover {
     background: var(--sutil-forte);
@@ -1015,6 +1087,36 @@
   .escolha:has(:focus-visible) {
     outline: 3px solid var(--color-amarelo);
     outline-offset: 2px;
+  }
+  .ajuda {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .ajuda > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ajuda > summary::-webkit-details-marker {
+    display: none;
+  }
+  .ajuda > summary:hover {
+    color: var(--color-texto);
+  }
+  .ajuda > summary > svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    transition: transform 0.15s;
+  }
+  .ajuda[open] > summary > svg {
+    transform: rotate(90deg);
+  }
+  .ajuda > p + p {
+    margin-top: 0.5rem;
   }
   .lances {
     position: relative;
@@ -1256,6 +1358,10 @@
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
+  .com-trilha {
+    display: grid;
+    gap: 1.1rem;
+  }
   .trilha > li {
     position: relative;
   }
@@ -1301,7 +1407,7 @@
   .trilha button:hover .ficha[data-atual] {
     background: var(--color-creme-claro);
   }
-  @media (width < 40rem) {
+  @media (width < 40rem), (height < 48rem) {
     /* Sai da vista, mas o leitor de tela continua lendo o nome da lição. */
     .trilha .nome {
       position: absolute;
@@ -1312,38 +1418,6 @@
       white-space: nowrap;
     }
   }
-  @media (width >= 80rem) {
-    .com-trilha {
-      display: grid;
-      grid-template-columns: 14rem minmax(0, 1fr);
-      gap: 1.5rem;
-    }
-    .trilha {
-      grid-template-columns: none;
-      grid-template-rows: repeat(6, minmax(0, auto));
-      align-content: space-between;
-    }
-    .trilha > li + li::before {
-      top: auto;
-      bottom: 50%;
-      left: calc(1.45rem - 1.5px);
-      right: auto;
-      width: 3px;
-      height: 100%;
-    }
-    .trilha button {
-      flex-direction: row;
-      gap: 1rem;
-      padding: 0.4rem 0;
-      font-size: 1rem;
-      text-align: left;
-    }
-    .trilha .ficha {
-      flex: none;
-      min-width: 2.9rem;
-      min-height: 2.9rem;
-    }
-  }
 
   .barra {
     height: 0.6rem;
@@ -1351,7 +1425,8 @@
     background: var(--color-fosso);
     overflow: hidden;
   }
-  .barra > div {
+  .barra > * {
+    display: block;
     height: 100%;
     border-radius: inherit;
     background: var(--color-verde);
@@ -1359,7 +1434,109 @@
     transition: transform 0.5s var(--ease-pouso);
   }
 
-  /* Passeio do cavalo: trama com o progresso, no fim da página. */
+  /* Cartões do início: levam a cada aba e mostram quanto já foi feito nela. */
+  .cartao {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    gap: 0.35rem 0.9rem;
+    height: 100%;
+    padding: 1.1rem 1.15rem 1.2rem;
+    border-radius: var(--radius-painel);
+    background: var(--painel);
+    box-shadow: 0 3px 0 rgb(0 0 0 / 0.35);
+    transition:
+      transform 0.15s var(--ease-pouso),
+      background-color 0.12s;
+  }
+  .cartao:hover {
+    background: var(--color-painel);
+    transform: translateY(-2px);
+  }
+  .cartao > svg {
+    grid-row: 1 / span 3;
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+  .cartao > .texto {
+    line-height: 1.45;
+  }
+  .cartao > .feito {
+    display: grid;
+    gap: 0.4rem;
+    align-self: end;
+    margin-top: 0.4rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-texto);
+  }
+  @media (width >= 64rem) {
+    .cartao {
+      grid-template: auto auto 1fr / minmax(0, 1fr);
+      grid-auto-rows: auto;
+      gap: 0.5rem;
+    }
+    .cartao > svg {
+      grid-row: auto;
+    }
+  }
+
+  /* Duas partes dentro da mesma aba: posições e revisão. */
+  .troca {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: var(--radius-item);
+    background: var(--color-fosso);
+  }
+  .troca > button {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding-inline: 0.95rem;
+    border-radius: 0.35rem;
+    font-family: var(--font-titulo);
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--color-texto-fraco);
+  }
+  .troca > button:hover {
+    color: var(--color-texto);
+  }
+  .troca > button[aria-pressed='true'] {
+    background: var(--color-painel);
+    color: var(--color-texto);
+  }
+  .troca .conta {
+    min-width: 1.6rem;
+    padding-inline: 0.35rem;
+    border-radius: 1rem;
+    background: var(--color-laranja);
+    font-size: 0.875rem;
+    font-weight: 800;
+    line-height: 1.6rem;
+    text-align: center;
+    color: var(--color-tinta);
+  }
+  @media (width < 40rem) {
+    .troca {
+      width: 100%;
+    }
+    .troca > button {
+      padding-inline: 0.5rem;
+    }
+  }
+  @media (width < 23rem) {
+    .troca > button {
+      gap: 0.35rem;
+      font-size: 0.9375rem;
+    }
+  }
+
+  /* Passeio do cavalo: trama com o progresso, no início. */
   .passeio {
     position: relative;
     aspect-ratio: 1;

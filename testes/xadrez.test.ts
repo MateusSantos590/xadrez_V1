@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PASSEIO } from '../src/dados/passeio'
 import { validarPartida } from '../src/estado/partida'
 import { interpretar, proximaAtividade, proximaRevisao, resumo } from '../src/estado/progresso'
-import { emPerigo, explicarMomento, porQueEBom, porQueEIlegal, porQueNaoEMate } from '../src/xadrez/explicar'
+import { explicarMomento, porQueEBom, porQueEIlegal, porQueNaoEMate } from '../src/xadrez/explicar'
 import { escolherLance, melhorLance, vantagem } from '../src/xadrez/motor'
 import { atender } from '../src/xadrez/pedidos'
 import { FEN_INICIAL, criarJogo, descreverLance, placar, sanPt, verificarFim } from '../src/xadrez/regras'
@@ -52,10 +52,14 @@ describe('computador', () => {
   it('médio dá mate em 1, captura a dama solta e não entrega a sua', () => {
     expect(escolherLance(criarJogo('6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1'), 'medio')).toBe('Qd8#')
     expect(escolherLance(criarJogo('rnb1kbnr/pppp1ppp/8/4p3/4P2q/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3'), 'medio')).toBe('Nxh4')
-    const atacada = criarJogo('rnbqkbnr/ppp1pppp/8/3Q4/8/8/PPPP1PPP/RNB1KBNR w KQkq - 0 3')
-    atacada.move(escolherLance(atacada, 'medio')!)
-    const dama = atacada.findPiece({ type: 'q', color: 'w' })[0]
-    expect(dama && !emPerigo(atacada, dama)).toBe(true)
+    // Trocar dama por dama (Dxd8+) vale; o que não pode é ficar com material a menos depois da resposta.
+    for (const sorte of [0.11, 0.37, 0.62, 0.89]) {
+      let n = sorte
+      const acaso = () => (n = (n * 7.13 + 0.31) % 1)
+      const atacada = criarJogo('rnbqkbnr/ppp1pppp/8/3Q4/8/8/PPPP1PPP/RNB1KBNR w KQkq - 0 3')
+      atacada.move(escolherLance(atacada, 'medio', acaso)!)
+      expect(vantagem(atacada)).toBeGreaterThan(-200)
+    }
   })
 
   it('a dica acha mate em 2 e explica o motivo', () => {
