@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { DICAS } from '../src/dados/dicas'
-import { EXERCICIOS } from '../src/dados/exercicios'
+import { EXERCICIOS, TEMAS } from '../src/dados/exercicios'
 import { GLOSSARIO } from '../src/dados/glossario'
 import { LICOES } from '../src/dados/licoes'
 import { ESPECIAIS, PECAS_LICOES } from '../src/dados/pecas'
 import { REVISAO } from '../src/dados/revisao'
 import type { Desafio } from '../src/dados/tipos'
-import { comVezDe, criarJogo, type Square } from '../src/xadrez/regras'
+import { vantagem } from '../src/xadrez/motor'
+import { comVezDe, criarJogo, type PieceSymbol, type Square } from '../src/xadrez/regras'
 
 const passos = LICOES.flatMap((l) => l.passos)
 const desafios: Desafio[] = [
@@ -19,23 +20,36 @@ const jogar = (fen: string, l: string) =>
   criarJogo(fen).move({ from: l.slice(0, 2), to: l.slice(2, 4), promotion: l[4] })
 const uci = (l: { from: string; to: string; promotion?: string }) => l.from + l.to + (l.promotion ?? '')
 const inicio = (d: Desafio) => (d.preparo ? jogar(d.fen, d.preparo.lance).after : d.fen)
+const vezesDoAluno = (d: Desafio) => {
+  let fen = inicio(d)
+  const vezes: string[] = []
+  d.solucao.forEach((l, i) => {
+    if (i % 2 === 0) vezes.push(fen)
+    fen = jogar(fen, l).after
+  })
+  return vezes
+}
+const matesEm1 = (fen: string) => criarJogo(fen).moves({ verbose: true }).filter((l) => l.san.endsWith('#')).map(uci)
 
 describe('desafios', () => {
   it('têm ids únicos', () => expect(new Set(desafios.map((d) => d.id)).size).toBe(desafios.length))
 
   it.each(desafios.map((d) => [d.id, d] as const))('%s: solução, alternativas e erros são lances permitidos', (_, d) => {
-    let fen = inicio(d)
-    for (const l of d.solucao) fen = jogar(fen, l).after
-    for (const l of [...(d.tambem ?? []), ...Object.keys(d.erros ?? {})]) expect(() => jogar(inicio(d), l)).not.toThrow()
-    // Um erro comentado nunca pode ser, na verdade, uma resposta certa.
+    const vezes = vezesDoAluno(d) // as posições em que o aluno joga
+    for (const l of d.tambem ?? []) expect(() => jogar(vezes[0], l)).not.toThrow()
+    // Um erro comentado precisa ser possível em alguma etapa, e nunca pode ser uma resposta certa.
     for (const l of Object.keys(d.erros ?? {})) {
-      expect([d.solucao[0], ...(d.tambem ?? [])]).not.toContain(l)
-      if (d.objetivo === 'mate') expect(criarJogo(jogar(inicio(d), l).after).isCheckmate()).toBe(false)
+      const onde = vezes.filter(
+        (fen, i) => d.solucao[2 * i] !== l && criarJogo(fen).moves({ verbose: true }).some((m) => uci(m) === l),
+      )
+      expect(onde.length, l).toBeGreaterThan(0)
+      expect(d.tambem ?? []).not.toContain(l)
+      for (const fen of onde) if (d.objetivo === 'mate') expect(criarJogo(jogar(fen, l).after).isCheckmate(), l).toBe(false)
     }
   })
 
-  it.each(desafios.filter((d) => d.objetivo === 'mate').map((d) => [d.id, d] as const))('%s: só a solução dá mate', (id, d) => {
-    const mates = criarJogo(d.fen).moves({ verbose: true }).filter((l) => l.san.endsWith('#')).map(uci)
+  it.each(desafios.filter((d) => d.objetivo === 'mate' && d.solucao.length === 1).map((d) => [d.id, d] as const))('%s: só a solução dá mate', (id, d) => {
+    const mates = matesEm1(d.fen)
     expect(mates).toContain(d.solucao[0])
     expect(new Set(mates.map((m) => m.slice(0, 4))).size, id).toBe(1)
   })
@@ -60,6 +74,100 @@ describe('desafios', () => {
       expect(criarJogo(d.fen).isCheck()).toBe(true)
       expect(criarJogo(d.fen).moves({ verbose: true }).map(uci).sort(), id).toEqual([d.solucao[0], ...(d.tambem ?? [])].sort())
     }
+  })
+})
+
+describe('exercícios por tema', () => {
+  const VALOR: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 }
+  const doTema = (id: string) => TEMAS.find((t) => t.id === id)!.exercicios
+  const casos = (...ids: string[]) => ids.flatMap(doTema).map((d) => [d.id, d] as const)
+  /** Pontos do aluno menos os do adversário. */
+  const pontos = (fen: string, aluno: string) =>
+    criarJogo(fen)
+      .board()
+      .flat()
+      .reduce((s, p) => (p && p.type !== 'k' ? s + (p.color === aluno ? 1 : -1) * VALOR[p.type] : s), 0)
+
+  it('o progresso antigo continua valendo', () => {
+    const ids = EXERCICIOS.map((e) => e.id)
+    for (const antigo of ['peao-captura', 'captura-certa', 'mate-escada', 'mate-ultima-linha', 'mate-dama-bispo', 'mate-promocao', 'mate-cavalo', 'garfo-cavalo'])
+      expect(ids).toContain(antigo)
+  })
+
+  it.each(casos('mate-2'))('%s: mate em 2 contra qualquer defesa, e só com o primeiro lance ensinado', (_, d) => {
+    expect(matesEm1(d.fen)).toEqual([])
+    const forcam = criarJogo(d.fen)
+      .moves({ verbose: true })
+      .filter((l) => {
+        const respostas = criarJogo(l.after).moves({ verbose: true })
+        return respostas.length > 0 && respostas.every((r) => matesEm1(r.after).length > 0)
+      })
+      .map(uci)
+    expect(forcam).toEqual([d.solucao[0]])
+    let fen = d.fen
+    for (const l of d.solucao) fen = jogar(fen, l).after
+    expect(criarJogo(fen).isCheckmate()).toBe(true)
+  })
+
+  it.each([...casos('duplo').map((c) => [...c, 2] as const), ...casos('triplo').map((c) => [...c, 3] as const)])(
+    '%s: ataca mesmo a quantidade de alvos do tema',
+    (_, d, quantos) => {
+      const aluno = criarJogo(d.fen).turn()
+      const lance = jogar(d.fen, d.solucao[0])
+      const depois = criarJogo(lance.after)
+      const alvos = depois
+        .board()
+        .flat()
+        .filter((p) => p && p.color !== aluno && VALOR[p.type] >= 3)
+        .filter((p) => {
+          const atacantes = depois.attackers(p!.square, aluno)
+          return d.id === 'duplo-descoberto' ? atacantes.length > 0 : atacantes.includes(lance.to)
+        })
+      expect(alvos.length).toBe(quantos)
+    },
+  )
+
+  it.each(casos('capturas', 'duplo', 'triplo', 'cravada', 'espeto').filter(([, d]) => d.id !== 'cravada-cavalo'))(
+    '%s: a solução ganha pontos mesmo depois da melhor captura de volta',
+    (_, d) => {
+      const aluno = criarJogo(d.fen).turn()
+      let fen = d.fen
+      for (const l of d.solucao) fen = jogar(fen, l).after
+      const fim = d.solucao.at(-1)!.slice(2, 4)
+      const trocas = criarJogo(fen).moves({ verbose: true }).filter((l) => l.captured && l.to === fim).map((l) => pontos(l.after, aluno))
+      expect(Math.min(pontos(fen, aluno), ...trocas) - pontos(d.fen, aluno)).toBeGreaterThanOrEqual(1)
+      // E o aluno termina bem: ninguém acerta tudo para continuar perdendo.
+      expect(vantagem(criarJogo(fen)) * (aluno === 'w' ? 1 : -1)).toBeGreaterThan(0)
+    },
+  )
+
+  it('cravada: a peça presa não consegue sair da linha', () => {
+    const presa = (id: string, casa: Square, lances: number) => {
+      const d = EXERCICIOS.find((e) => e.id === id)!
+      const fen = d.solucao.slice(0, lances).reduce((f, l) => jogar(f, l).after, d.fen)
+      return criarJogo(comVezDe(fen, 'b')).moves({ square: casa, verbose: true }).map((m) => m.to)
+    }
+    expect(presa('cravada-ataque', 'c6', 0)).toEqual([])
+    expect(presa('cravada-falsa', 'e7', 0)).toEqual([])
+    expect(presa('cravada-dama', 'c6', 1).sort()).toEqual(['b5', 'd7'])
+  })
+
+  it('abertura: as frases de erro dizem a verdade para todo lance que não foi citado', () => {
+    const outros = (id: string) => {
+      const d = EXERCICIOS.find((e) => e.id === id)!
+      const citados = [d.solucao[0], ...(d.tambem ?? []), ...Object.keys(d.erros ?? {})]
+      return { d, lances: criarJogo(d.fen).moves({ verbose: true }).filter((l) => !citados.includes(uci(l))) }
+    }
+    // "Assim a dama captura em f7 e é xeque-mate."
+    const defesa = outros('abertura-defesa')
+    expect(defesa.lances.filter((l) => !matesEm1(l.after).includes('h5f7')).map((l) => l.san)).toEqual([])
+    for (const l of [defesa.d.solucao[0], ...defesa.d.tambem!]) expect(matesEm1(jogar(defesa.d.fen, l).after)).toEqual([])
+    expect(matesEm1(jogar(defesa.d.fen, 'g8f6').after)).toContain('h5f7')
+    // "O peão de e5 continua sem proteção."
+    const protege = outros('abertura-protege')
+    expect(protege.lances.filter((l) => criarJogo(l.after).attackers('e5', 'b').length).map((l) => l.san)).toEqual([])
+    // "Não põe um peão no centro."
+    expect(outros('abertura-centro').lances.filter((l) => ['e4', 'd4'].includes(l.to))).toEqual([])
   })
 })
 
@@ -109,7 +217,7 @@ it('setas das dicas partem de uma peça e as posições existem', () => {
 })
 
 it('todo [[termo]] existe no glossário', () => {
-  const tudo = JSON.stringify([LICOES, EXERCICIOS, DICAS, PECAS_LICOES, ESPECIAIS, REVISAO])
+  const tudo = JSON.stringify([LICOES, TEMAS, DICAS, PECAS_LICOES, ESPECIAIS, REVISAO])
   const usados = [...tudo.matchAll(/\[\[([^\]|\"{[]+)(?:\|[^\]]+)?\]\]/g)].map((m) => m[1])
   expect(usados.length).toBeGreaterThan(5)
   for (const t of usados) expect(Object.keys(GLOSSARIO)).toContain(t)

@@ -10,7 +10,7 @@ Cada item abaixo é uma aba com endereço próprio (`#jogar`, `#pecas`, `#licoes
 - **Jogar**: partida contra o computador (Fácil e Médio), com dica explicada, desfazer, virar tabuleiro, capturas, barra de vantagem e lista de lances em português. Tocar em um lance da lista mostra aquela posição, sem mexer na partida. No fim, "Rever meus erros" mostra até três lances que custaram caro, o que era melhor e por quê, e deixa jogar de novo a partir dali. A partida em andamento volta depois de recarregar.
 - **Aprender as peças**: 6 peças e 3 lances especiais (roque, promoção, en passant), cada um com tabuleiro interativo.
 - **Lições**: trilha de 6 lições. Cada tela traz uma ideia e pede uma ação no tabuleiro.
-- **Exercícios**: 8 posições com dica progressiva e, ao lado, uma revisão espaçada com 12 cartões de 1 lance.
+- **Exercícios**: 35 posições em 8 temas (capturas, abertura, xeque-mate em 1 e em 2, ataque duplo, ataque triplo, cravada e espeto), com dica progressiva. Ao lado, uma revisão espaçada com 12 cartões de 1 lance.
 - **Dicas**: 6 ideias curtas com exemplo no tabuleiro.
 - **Seu passeio do cavalo**, no início: o progresso desenhado como um cavalo que visita as 64 casas.
 
@@ -60,7 +60,9 @@ O segundo também confere acessibilidade (axe-core, WCAG AA), bloqueio de script
 
 ### Criar um exercício
 
-Acrescente um item em `src/dados/exercicios.ts` com a posição (FEN), a solução (`"d1d8"`), as dicas e as explicações dos erros previsíveis. `npm test` confere se a posição é válida, se a solução funciona e, nos exercícios de mate, se só existe uma resposta.
+Acrescente um item em um dos temas de `src/dados/exercicios.ts` com a posição (FEN), a solução, as dicas e as explicações dos erros previsíveis. A solução alterna o lance do aluno e a resposta do adversário: `['d1d8']` ou `['d5c7', 'e8d7', 'c7a8']`. Um tema novo pede também um ícone em `src/secoes/temas.tsx`.
+
+`npm test` confere se os lances são permitidos e se a ideia do tema acontece mesmo no tabuleiro: mate forçado contra qualquer defesa, dois ou três alvos atacados, peça cravada sem saída, pontos ganhos no fim.
 
 ## Créditos
 

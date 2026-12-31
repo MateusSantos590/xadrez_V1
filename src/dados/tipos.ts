@@ -11,20 +11,20 @@ export type Desafio = {
   id: string
   fen: string
   instrucao: Texto
-  /** 'mate' aceita qualquer lance que dê xeque-mate; 'lance' aceita só os listados. */
+  /** 'lance' aceita só os lances listados. 'mate' também, menos no último: ali vale qualquer xeque-mate. */
   objetivo: 'mate' | 'lance'
   /** Lances no formato origem+destino ("e2e4"), alternando aluno e resposta do adversário. */
   solucao: string[]
   /** Outros primeiros lances que também estão certos. */
   tambem?: string[]
   acerto: Texto
-  /** Mensagem após o primeiro lance, quando o exercício tem dois. */
+  /** Mensagem após o primeiro lance, quando o aluno joga mais de um. */
   parcial?: Texto
   dicaPeca: Texto
   dicaCasa: Texto
-  /** Explicações para erros previsíveis, por lance. */
+  /** Explicações para erros previsíveis, por lance, em qualquer etapa. */
   erros?: Record<string, Texto>
-  /** Explicação para os demais erros. */
+  /** Explicação para os demais erros do primeiro lance. */
   erroGeral?: Texto
   /** Lance do adversário que o aluno assiste antes de jogar. */
   preparo?: { lance: string; botao: string; texto: Texto }

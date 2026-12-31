@@ -89,10 +89,17 @@ export function Cabeca({
   )
 }
 
-/** Ao trocar de tela, leva o foco e a rolagem de volta ao título, se ele tiver saído de vista. */
+/**
+ * Ao trocar de tela, leva o foco ao título e, se ele tiver saído de vista, a rolagem também.
+ * No celular o tabuleiro fica embaixo do enunciado: rola até os dois aparecerem juntos.
+ */
 export function voltarAoTitulo(el: HTMLElement | null) {
   if (!el) return
   el.focus({ preventScroll: true })
   const { top, bottom } = el.getBoundingClientRect()
-  if (top < 80 || bottom > innerHeight) el.scrollIntoView({ block: 'start' })
+  const mesa = el.closest('.mesa')
+  const tabuleiro = mesa?.querySelector('.tab')?.getBoundingClientRect()
+  const empilhado = tabuleiro && tabuleiro.top >= bottom
+  if (top < 80 || bottom > innerHeight || (empilhado && tabuleiro.bottom > innerHeight - 64))
+    (mesa?.querySelector('.topo') ?? el).scrollIntoView({ block: 'start' })
 }

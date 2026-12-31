@@ -17,7 +17,7 @@ const POSICAO = 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq -
 const CAMINHO = [
   { id: 'pecas', texto: 'Como cada peça anda, captura e quanto vale.', unidade: 'aprendidas' },
   { id: 'licoes', texto: 'Uma trilha do tabuleiro até as primeiras aberturas.', unidade: 'concluídas' },
-  { id: 'exercicios', texto: 'Posições curtas, com resposta na hora.', unidade: 'resolvidos' },
+  { id: 'exercicios', texto: 'Abertura, xeque-mate, ataque duplo e outros golpes.', unidade: 'resolvidos' },
   { id: 'dicas', texto: 'Seis ideias para usar no próximo jogo.', unidade: '' },
 ] as const
 

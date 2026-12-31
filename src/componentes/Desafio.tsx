@@ -14,11 +14,15 @@ type Props = {
   desafio: Dados
   /** Título e texto acima do enunciado. */
   topo: ReactNode
+  /** O que o professor diz antes do primeiro lance. */
+  fala?: string
   /** Botões extras, à direita de Dica e Reiniciar. */
   acoes?: ReactNode
   /** `limpo` é falso se o aluno errou ou pediu dica no caminho. */
   onResolvido?: (limpo: boolean) => void
 }
+
+const COMO_JOGAR = 'Toque em uma peça sua para ver aonde ela pode ir. Depois toque na casa de destino.'
 
 const separar = (lance: string) => ({
   de: lance.slice(0, 2) as Square,
@@ -35,7 +39,7 @@ const executar = (fen: string, lance: string) => {
  * aumenta a ajuda aos poucos: a peça, depois a casa, depois a solução.
  * Use com key={desafio.id} para recomeçar ao trocar de desafio.
  */
-export function Desafio({ desafio, topo, acoes, onResolvido }: Props) {
+export function Desafio({ desafio, topo, fala = COMO_JOGAR, acoes, onResolvido }: Props) {
   const inicial = () => ({
     fen: desafio.fen,
     etapa: 0,
@@ -101,14 +105,15 @@ export function Desafio({ desafio, topo, acoes, onResolvido }: Props) {
   function aoLancar(l: Move) {
     cancelar()
     const lance = l.from + l.to + (l.promotion ?? '')
+    const falta = e.etapa === desafio.solucao.length - 1 ? desafio.objetivo : 'lance'
     const certo =
-      desafio.objetivo === 'mate'
+      falta === 'mate'
         ? criarJogo(l.after).isCheckmate()
         : lance === esperado || (e.etapa === 0 && !!desafio.tambem?.includes(lance))
     const ultimo = { de: l.from, para: l.to }
 
     if (certo) {
-      const resposta = desafio.objetivo === 'lance' ? desafio.solucao[e.etapa + 1] : undefined
+      const resposta = desafio.solucao[e.etapa + 1]
       if (!resposta) {
         mudar({
           fen: l.after,
@@ -141,10 +146,15 @@ export function Desafio({ desafio, topo, acoes, onResolvido }: Props) {
     tocar('erro')
     const ajuda = e.ajuda + 1
     const motivo =
-      (e.etapa === 0 && desafio.erros?.[lance]) ||
-      (desafio.objetivo === 'mate'
+      desafio.erros?.[lance] ||
+      (falta === 'mate'
         ? porQueNaoEMate(l)
-        : [avisoDePerda(l), (e.etapa === 0 && desafio.erroGeral) || 'Não é esse o lance.'].filter(Boolean).join(' '))
+        : [
+            avisoDePerda(l),
+            e.etapa ? 'Falta completar: capture a peça que ficou na mira.' : desafio.erroGeral || 'Não é esse o lance.',
+          ]
+            .filter(Boolean)
+            .join(' '))
     const proximo = ajuda < 3 ? ` Dica: ${textoDaAjuda(ajuda)}` : ' Vou mostrar a solução.'
     mudar({ fen: l.after, ultimo, fase: 'espera', marcas: { [l.to]: 'erro' }, fala: { tom: 'erro', texto: motivo + proximo } })
     depoisDe(ajuda < 3 ? 1400 : 3200, () =>
@@ -196,13 +206,7 @@ export function Desafio({ desafio, topo, acoes, onResolvido }: Props) {
       }
       base={
         <Balao tom={e.fala?.tom}>
-          {e.fala ? (
-            <Texto>{e.fala.texto}</Texto>
-          ) : e.fase === 'preparo' ? (
-            'Toque no botão abaixo quando estiver pronto.'
-          ) : (
-            'Toque em uma peça sua para ver aonde ela pode ir. Depois toque na casa de destino.'
-          )}
+          {e.fala ? <Texto>{e.fala.texto}</Texto> : e.fase === 'preparo' ? 'Toque no botão abaixo quando estiver pronto.' : fala}
         </Balao>
       }
       acoes={

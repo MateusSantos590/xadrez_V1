@@ -2,37 +2,48 @@ import { ArrowRight, Check, Layers } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Desafio } from '../componentes/Desafio'
 import { Cabeca, voltarAoTitulo } from '../componentes/Mesa'
-import { EXERCICIOS } from '../dados/exercicios'
+import { EXERCICIOS, TEMAS, type Tema } from '../dados/exercicios'
 import { REVISAO } from '../dados/revisao'
 import { useAoAbrir } from '../estado/aba'
 import { concluir, registrarRevisao, useProgresso, type Progresso } from '../estado/progresso'
 import { MENU } from './abas'
+import { ICONE_DO_TEMA } from './temas'
 
 export function Exercicios() {
   const progresso = useProgresso()
   const { exercicios: feitos } = progresso
-  const [parte, setParte] = useState<'posicoes' | 'revisao'>('posicoes')
-  const cartoes = vencidos(progresso, Date.now()).length
-  const [i, setI] = useState(() => {
-    const p = EXERCICIOS.findIndex((e) => !feitos.includes(e.id))
-    return p < 0 ? 0 : p
-  })
+  const porFazer = (lista = EXERCICIOS) => lista.find((e) => !feitos.includes(e.id))
+  const [id, setId] = useState(() => (porFazer() ?? EXERCICIOS[0]).id)
+  const [revisando, setRevisando] = useState(false)
   const [agora, setAgora] = useState(false) // resolveu o exercício que está na tela
   const titulo = useRef<HTMLHeadingElement>(null)
-  const resolvidos = EXERCICIOS.filter((e) => feitos.includes(e.id)).length
+
+  const i = EXERCICIOS.findIndex((e) => e.id === id)
   const ex = EXERCICIOS[i]
+  const temaDe = (exercicio: string) => TEMAS.find((t) => t.exercicios.some((e) => e.id === exercicio))!
+  const tema = temaDe(id)
+  const resolvidos = EXERCICIOS.filter((e) => feitos.includes(e.id)).length
+  const proximo = EXERCICIOS[i + 1] ?? porFazer() ?? EXERCICIOS[0]
+  const outroTema = temaDe(proximo.id) !== tema && temaDe(proximo.id)
+  const cartoes = vencidos(progresso, Date.now()).length
+
   // Quem volta para a aba com o exercício resolvido encontra o próximo por resolver.
   useAoAbrir('exercicios', () => {
-    const falta = EXERCICIOS.findIndex((e) => !feitos.includes(e.id))
-    if (falta < 0 || !feitos.includes(ex.id)) return
-    setI(falta)
+    const falta = porFazer(tema.exercicios) ?? porFazer()
+    if (!falta || !feitos.includes(id)) return
+    setId(falta.id)
     setAgora(false)
   })
 
-  const abrir = (n: number) => {
-    setI(n)
+  const abrir = (novo: string) => {
+    setId(novo)
     setAgora(false)
     requestAnimationFrame(() => voltarAoTitulo(titulo.current))
+  }
+  const abrirTema = (t: Tema) => {
+    setRevisando(false)
+    // Voltar da revisão para o tema em que se estava não mexe na posição em andamento.
+    if (t !== tema || !revisando) abrir((porFazer(t.exercicios) ?? t.exercicios[0]).id)
   }
 
   return (
@@ -43,53 +54,81 @@ export function Exercicios() {
         titulo="Exercícios"
         placar={{ feitas: resolvidos, total: EXERCICIOS.length, texto: 'resolvidos', rotulo: 'Exercícios resolvidos' }}
       >
-        Posições curtas, com resposta na hora. A dica ajuda aos poucos, em três passos.
+        Escolha um tema. Se travar, peça uma dica.
       </Cabeca>
-      <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div className="troca">
-          <button type="button" aria-pressed={parte === 'posicoes'} onClick={() => setParte('posicoes')}>
-            Posições
-          </button>
-          <button type="button" aria-pressed={parte === 'revisao'} onClick={() => setParte('revisao')}>
-            Revisão rápida
+      <ul className="temas">
+        {TEMAS.map((t) => {
+          const prontos = t.exercicios.filter((e) => feitos.includes(e.id)).length
+          return (
+            <li key={t.id}>
+              <button
+                type="button"
+                className="tema"
+                aria-current={!revisando && t === tema ? 'true' : undefined}
+                aria-label={`${t.nome}: ${prontos} de ${t.exercicios.length} resolvidos`}
+                onClick={() => abrirTema(t)}
+              >
+                {ICONE_DO_TEMA[t.id]}
+                {t.curto}
+                <span className="passos">
+                  {t.exercicios.map((e) => (
+                    <span key={e.id} data-feito={feitos.includes(e.id) || undefined} />
+                  ))}
+                </span>
+              </button>
+            </li>
+          )
+        })}
+        <li>
+          <button type="button" className="tema" aria-current={revisando ? 'true' : undefined} onClick={() => setRevisando(true)}>
+            <Layers className="icone" aria-hidden />
+            <span>
+              Revisão<span className="sr-only"> rápida</span>
+            </span>
             {cartoes > 0 && (
               <span className="conta">
                 {cartoes}
-                <span className="sr-only"> {cartoes === 1 ? 'cartão' : 'cartões'}</span>
+                <span className="sr-only"> {cartoes === 1 ? 'cartão' : 'cartões'} à espera</span>
               </span>
             )}
           </button>
-        </div>
-        <ol className="grid min-w-0 flex-1 grid-cols-4 gap-2 max-sm:basis-full sm:grid-cols-8" hidden={parte !== 'posicoes'}>
-          {EXERCICIOS.map((e, n) => {
-            const ok = feitos.includes(e.id)
-            return (
-              <li key={e.id}>
-                <button
-                  type="button"
-                  className="ficha w-full"
-                  data-atual={n === i || undefined}
-                  data-feita={ok || undefined}
-                  aria-current={n === i ? 'step' : undefined}
-                  aria-label={`Exercício ${n + 1}: ${e.titulo}${ok ? ', resolvido' : ''}`}
-                  title={e.titulo}
-                  onClick={() => abrir(n)}
-                >
-                  {ok ? <Check aria-hidden /> : n + 1}
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-      </div>
-      <div hidden={parte !== 'posicoes'}>
+        </li>
+      </ul>
+      <div hidden={revisando}>
         <Desafio
           key={ex.id}
           desafio={ex}
+          fala={tema.ideia}
           topo={
-            <h2 ref={titulo} tabIndex={-1} className="scroll-mt-4 outline-none">
-              {i + 1}. {ex.titulo}
-            </h2>
+            <>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <p className="font-medium">{tema.nome}</p>
+                <ol className="flex gap-1 sm:gap-1.5">
+                  {tema.exercicios.map((e, n) => {
+                    const ok = feitos.includes(e.id)
+                    return (
+                      <li key={e.id}>
+                        <button
+                          type="button"
+                          className="ficha"
+                          data-atual={e.id === id || undefined}
+                          data-feita={ok || undefined}
+                          aria-current={e.id === id ? 'step' : undefined}
+                          aria-label={`Exercício ${n + 1}: ${e.titulo}${ok ? ', resolvido' : ''}`}
+                          title={e.titulo}
+                          onClick={() => abrir(e.id)}
+                        >
+                          {ok ? <Check aria-hidden /> : n + 1}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ol>
+              </div>
+              <h2 ref={titulo} tabIndex={-1} className="scroll-mt-4 outline-none">
+                {ex.titulo}
+              </h2>
+            </>
           }
           onResolvido={() => {
             concluir('exercicios', ex.id)
@@ -102,19 +141,15 @@ export function Exercicios() {
                 <ArrowRight aria-hidden />
               </a>
             ) : (
-              <button
-                type="button"
-                className={`botao ${agora ? 'botao-verde' : ''}`}
-                onClick={() => abrir((i + 1) % EXERCICIOS.length)}
-              >
-                Próximo
+              <button type="button" className={`botao ${agora ? 'botao-verde' : ''}`} onClick={() => abrir(proximo.id)}>
+                {outroTema ? `Próximo tema: ${outroTema.curto}` : 'Próximo'}
                 <ArrowRight aria-hidden />
               </button>
             )
           }
         />
       </div>
-      <div hidden={parte !== 'revisao'}>
+      <div hidden={!revisando}>
         <Revisao />
       </div>
     </div>

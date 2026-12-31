@@ -7,11 +7,23 @@ export const GLOSSARIO = {
   ],
   captura: ['Captura', 'Mover sua peça para a casa de uma peça adversária. A peça adversária sai do tabuleiro.'],
   coordenada: ['Coordenada', 'O endereço de uma casa: a letra da coluna mais o número da linha. Exemplo: e4.'],
+  cravada: [
+    'Cravada',
+    'Uma peça que não pode sair do lugar sem expor outra que vale mais e está atrás dela, como o rei ou a dama.',
+  ],
+  descoberto: [
+    'Ataque descoberto',
+    'Uma peça sai da frente e abre o caminho para outra atacar. Se a que saiu também ataca, são dois ataques em um lance.',
+  ],
   'en passant': [
     'En passant',
     'Francês para “de passagem”. Se um peão adversário anda duas casas e para ao lado do seu, você pode capturá-lo como se ele tivesse andado só uma. Só vale no lance seguinte.',
   ],
   escada: ['Mate da escada', 'Duas torres empurram o rei para a borda, uma linha de cada vez, como quem sobe uma escada.'],
+  espeto: [
+    'Espeto',
+    'Um ataque a duas peças em fila, com a mais valiosa na frente. Ela precisa sair, e a de trás é capturada.',
+  ],
   garfo: ['Garfo', 'Uma única peça ataca duas ao mesmo tempo. O adversário só consegue salvar uma.'],
   notacao: [
     'Notação',
@@ -27,6 +39,7 @@ export const GLOSSARIO = {
     'Roque',
     'Um lance especial que move duas peças juntas: o rei anda duas casas para o lado e a torre pula para o outro lado dele.',
   ],
+  sacrificio: ['Sacrifício', 'Entregar uma peça de propósito para conseguir algo melhor em seguida.'],
   xeque: ['Xeque', 'O rei está sendo atacado. É obrigatório proteger o rei no mesmo lance.'],
   'xeque-mate': ['Xeque-mate', 'O rei está atacado e não existe nenhum jeito de escapar. A partida acaba, e quem atacou vence.'],
 } as const satisfies Record<string, readonly [string, string]>

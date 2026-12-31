@@ -397,6 +397,9 @@
   #licoes {
     --sobra: 14.5rem;
   }
+  #exercicios {
+    --sobra: 15.5rem;
+  }
   @keyframes abrir {
     from {
       opacity: 0;
@@ -1481,58 +1484,97 @@
     }
   }
 
-  /* Duas partes dentro da mesma aba: posições e revisão. */
-  .troca {
-    display: flex;
-    gap: 0.25rem;
-    padding: 0.25rem;
-    border-radius: var(--radius-item);
-    background: var(--color-fosso);
+  /* Temas dos exercícios: ícone, nome e um traço por exercício. O último botão é a revisão. */
+  .temas {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.375rem;
+    margin-bottom: 1.1rem;
   }
-  .troca > button {
+  .temas > :last-child {
+    grid-column: span 2;
+  }
+  .tema {
+    position: relative;
     display: flex;
-    flex: 1 1 auto;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    min-height: 2.75rem;
-    padding-inline: 0.95rem;
-    border-radius: 0.35rem;
+    gap: 0.3rem;
+    width: 100%;
+    height: 100%;
+    min-height: 4rem;
+    padding: 0.45rem 0.25rem 0.5rem;
+    border-radius: var(--radius-item);
+    background: var(--color-fundo-escuro);
     font-family: var(--font-titulo);
+    font-size: 0.75rem;
     font-weight: 700;
+    line-height: 1.2;
     white-space: nowrap;
-    color: var(--color-texto-fraco);
-  }
-  .troca > button:hover {
     color: var(--color-texto);
+    transition: background-color 0.12s;
   }
-  .troca > button[aria-pressed='true'] {
+  .tema:hover,
+  .tema[aria-current] {
     background: var(--color-painel);
-    color: var(--color-texto);
   }
-  .troca .conta {
-    min-width: 1.6rem;
-    padding-inline: 0.35rem;
+  .tema[aria-current] {
+    box-shadow: inset 0 0 0 3px var(--color-verde);
+  }
+  .tema > .icone {
+    width: 1.6rem;
+    height: 1.6rem;
+    color: var(--color-laranja);
+  }
+  .passos {
+    display: flex;
+    gap: 0.2rem;
+    width: 100%;
+    max-width: 4.25rem;
+    padding-inline: 0.3rem;
+  }
+  .passos > span {
+    flex: 1;
+    height: 0.25rem;
+    border-radius: 1rem;
+    background: rgb(255 255 255 / 0.2);
+  }
+  .passos > [data-feito] {
+    background: var(--color-verde);
+  }
+  .conta {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    min-width: 1.4rem;
+    padding-inline: 0.3rem;
     border-radius: 1rem;
     background: var(--color-laranja);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 800;
-    line-height: 1.6rem;
+    line-height: 1.4rem;
     text-align: center;
     color: var(--color-tinta);
   }
-  @media (width < 40rem) {
-    .troca {
-      width: 100%;
+  @media (width < 23rem) {
+    .temas {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .troca > button {
-      padding-inline: 0.5rem;
+    .temas > :last-child {
+      grid-column: auto;
     }
   }
-  @media (width < 23rem) {
-    .troca > button {
-      gap: 0.35rem;
-      font-size: 0.9375rem;
+  @media (width >= 56rem) {
+    .temas {
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+    .temas > :last-child {
+      grid-column: auto;
+    }
+    .tema {
+      font-size: clamp(0.75rem, 0.35rem + 0.6vw, 0.9375rem);
     }
   }
 

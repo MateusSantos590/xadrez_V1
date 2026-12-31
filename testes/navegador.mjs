@@ -2,7 +2,7 @@
  * Teste de ponta a ponta: abre o site já compilado e usa como um aluno usaria.
  * Precisa do Playwright (npm i -D playwright && npx playwright install chromium).
  * Uso: npm run build && npm run test:e2e
- * Para rodar em dois terminais: acrescente "-- jogos" (partidas completas) ou "-- cenas" (todo o resto).
+ * Para rodar em partes: acrescente "-- jogos" (partidas completas), "-- temas" (os exercícios) ou "-- cenas" (o resto).
  */
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -22,7 +22,7 @@ const vite = await createServer({
   appType: 'custom',
 })
 const carregar = (p) => vite.ssrLoadModule(p)
-const { EXERCICIOS } = await carregar('/src/dados/exercicios.ts')
+const { EXERCICIOS, TEMAS } = await carregar('/src/dados/exercicios.ts')
 const { LICOES } = await carregar('/src/dados/licoes.ts')
 const { REVISAO } = await carregar('/src/dados/revisao.ts')
 const { PECAS_LICOES, ESPECIAIS } = await carregar('/src/dados/pecas.ts')
@@ -364,18 +364,20 @@ async function menu() {
   await p.context().close()
 }
 
-async function exercicios() {
-  const p = await abrir({ aba: 'exercicios' })
+/** Um tema inteiro: em cada exercício, erra uma vez, lê a explicação e depois resolve. */
+async function resolverTema(tema, n) {
+  const p = await abrir({ aba: 'exercicios', viewport: n % 2 ? { width: 390, height: 844 } : { width: 1280, height: 900 } })
   const area = p.locator('#exercicios')
-  for (const [i, e] of EXERCICIOS.entries()) {
-    await area.locator('.ficha').nth(i).click()
-    // Um lance errado, sem ser captura do acaso: precisa explicar e devolver a posição.
+  const botao = (feitos) => area.getByRole('button', { name: `${tema.nome}: ${feitos} de ${tema.exercicios.length} resolvidos` })
+  await botao(0).click()
+  for (const [i, e] of tema.exercicios.entries()) {
+    await area.getByRole('heading', { name: e.titulo, exact: true }).waitFor()
+    const certos = [e.solucao[0], ...(e.tambem ?? [])].map((l) => l.slice(0, 4))
     const errado = criarJogo(e.fen)
       .moves({ verbose: true })
-      .find((l) => !l.promotion && l.from + l.to !== e.solucao[0].slice(0, 4))
+      .find((l) => !l.promotion && !certos.includes(l.from + l.to))
     await lancar(area, errado)
-    const erro = area.locator('.balao[data-tom="erro"]')
-    const texto = await erro.textContent()
+    const texto = await area.locator('.balao[data-tom="erro"]').textContent()
     await area.locator('[data-marca="dica"]').waitFor()
     conferir(
       texto.length > 40 && (await casa(area, errado.from).getAttribute('data-minha')) === 'true',
@@ -385,12 +387,23 @@ async function exercicios() {
       if (k) await area.locator('[data-minha]').first().waitFor()
       await lancar(area, e.solucao[k])
     }
-    await area.locator('[data-marca="certo"]').first().waitFor()
-    await area.getByText(`${i + 1} de ${EXERCICIOS.length} resolvidos`).waitFor()
+    await area.locator('.balao[data-tom="certo"]', { hasText: e.acerto.slice(0, 12) }).waitFor()
+    await botao(i + 1).waitFor()
     conferir(true, `${e.id}: aceita a solução`)
+    const seguinte = TEMAS[n + 1]
+    const ultimo = i === tema.exercicios.length - 1
+    // Do último exercício do último tema, volta para o que ainda falta.
+    const nome = ultimo ? `Próximo tema: ${(seguinte ?? TEMAS[0]).curto}` : 'Próximo'
+    await area.getByRole('button', { name: nome, exact: true }).click()
   }
+  await p.context().close()
+}
+
+async function exercicios() {
+  const todos = EXERCICIOS.map((e) => e.id)
+  const p = await abrir({ aba: 'exercicios' })
+  const area = p.locator('#exercicios')
   // Três pedidos de ajuda: peça, casa, solução
-  await area.getByRole('button', { name: 'Reiniciar' }).click()
   await area.getByRole('button', { name: 'Ver dica' }).click()
   const umaMarca = await area.locator('[data-marca]').count()
   await area.getByRole('button', { name: 'Ver outra dica' }).click()
@@ -398,12 +411,74 @@ async function exercicios() {
   await area.getByRole('button', { name: 'Ver solução' }).click()
   await area.getByRole('button', { name: 'Agora eu faço' }).waitFor()
   conferir(umaMarca === 1 && duasMarcas === 2, 'dica progressiva: peça, depois casa, depois solução')
+
+  // Em um exercício de vários lances, errar o segundo explica e deixa tentar de novo.
+  await area.getByRole('button', { name: /^Ataque triplo/ }).click()
+  await lancar(area, 'b5c7')
+  await area.locator('[data-minha]').first().waitFor()
+  await lancar(area, 'c7a8')
+  await area.locator('.balao', { hasText: 'a dama vale 9' }).waitFor()
+  await area.locator('[data-marca="dica"]').waitFor()
+  await lancar(area, 'c7e6')
+  await area.getByRole('button', { name: 'Ataque triplo: 1 de 4 resolvidos' }).waitFor()
+  conferir(true, 'errar o segundo lance explica e volta só um passo')
+
+  // Outra resposta certa também vale.
+  await area.getByRole('button', { name: /^Abertura/ }).click()
+  await lancar(area, 'd2d4')
+  await area.getByRole('button', { name: 'Abertura: 1 de 5 resolvidos' }).waitFor()
+  conferir(true, 'primeiro lance aceita e4 ou d4')
+
+  // Ir à revisão e voltar não mexe na posição em andamento.
+  await area.getByRole('button', { name: /^Cravada/ }).click()
+  await lancar(area, 'c1g5')
+  await area.getByRole('button', { name: /^Revisão rápida/ }).click()
+  await area.getByRole('button', { name: /^Cravada/ }).click()
+  conferir((await casa(area, 'g5').locator('.peca').count()) === 1, 'voltar da revisão mantém a posição do tema')
   await p.reload()
   conferir(
-    await area.getByText(`${EXERCICIOS.length} de ${EXERCICIOS.length} resolvidos`).isVisible(),
+    await area.getByRole('button', { name: 'Ataque triplo: 1 de 4 resolvidos' }).isVisible(),
     'recarregar mantém os exercícios',
   )
+  await p.context().close()
 
+  const q = await abrir({ aba: 'exercicios', salvo: { 'xadrez-facil:v1': { exercicios: todos.slice(0, -1) } } })
+  const fim = q.locator('#exercicios')
+  await fim.getByRole('heading', { name: EXERCICIOS.at(-1).titulo }).waitFor()
+  await lancar(fim, EXERCICIOS.at(-1).solucao[0])
+  await fim.locator('[data-minha]').first().waitFor()
+  await lancar(fim, EXERCICIOS.at(-1).solucao[2])
+  await fim.getByRole('link', { name: 'Jogar uma partida' }).waitFor()
+  conferir(await fim.getByText(`${todos.length} de ${todos.length} resolvidos`).isVisible(), 'terminar tudo leva à partida')
+  await q.context().close()
+}
+
+/** No celular, escolher um tema rola até enunciado e tabuleiro aparecerem juntos. */
+async function temaNoCelular() {
+  const p = await abrir({ aba: 'exercicios', viewport: { width: 390, height: 844 } })
+  const cortados = []
+  for (const t of TEMAS) {
+    await p.evaluate(() => scrollTo(0, 0))
+    await p.locator('#exercicios .tema', { hasText: t.curto }).click()
+    await p.locator('#exercicios .topo p', { hasText: t.nome }).first().waitFor()
+    await p.waitForTimeout(150)
+    const r = await p.evaluate(() => {
+      const ver = (s) => [...document.querySelectorAll(`#exercicios ${s}`)].find((e) => e.offsetWidth).getBoundingClientRect()
+      return {
+        topo: ver('.topo').top,
+        pe: ver('.tabuleiro').bottom,
+        cabeca: document.querySelector('header').getBoundingClientRect().bottom,
+      }
+    })
+    if (r.topo < 60 - 1 || r.pe > 844 - 60) cortados.push(`${t.curto} ${Math.round(r.topo)}–${Math.round(r.pe)}`)
+  }
+  conferir(!cortados.length, `no celular, o tema abre com enunciado e tabuleiro inteiros na tela ${cortados.join(', ')}`)
+  await p.context().close()
+}
+
+async function revisao() {
+  const p = await abrir({ aba: 'exercicios' })
+  const area = p.locator('#exercicios')
   // Revisão: o cartão errado volta no fim da fila
   await area.getByRole('button', { name: /^Revisão rápida/ }).click()
   await area.getByRole('button', { name: 'Revisar agora' }).click()
@@ -553,9 +628,24 @@ try {
     conferir(algum('dicaNoXeque'), 'em xeque, a dica aparece junto do aviso')
     conferir(algum('promocao'), 'promoveu um peão em uma partida')
   }
-  const cenas = [controlesDaPartida, menu, revisaoDaPartida, seguranca, acessibilidade, exercicios, pecas, licoes, telas]
+  const cenas = [
+    controlesDaPartida,
+    menu,
+    revisaoDaPartida,
+    seguranca,
+    acessibilidade,
+    exercicios,
+    temaNoCelular,
+    revisao,
+    pecas,
+    licoes,
+    telas,
+  ]
   const grupo = process.argv[2]
-  await Promise.all([...(grupo === 'jogos' ? [] : cenas.map(cena)), ...(grupo === 'cenas' ? [] : [jogos()])])
+  const temas = TEMAS.map((t, n) => () => resolverTema(t, n))
+  const fazer = { jogos, cenas: () => Promise.all(cenas.map(cena)), temas: () => Promise.all(temas.map(cena)) }
+  if (grupo) await fazer[grupo]()
+  else for (const f of Object.values(fazer)) await f()
 } finally {
   await navegador.close()
   await vite.close()
