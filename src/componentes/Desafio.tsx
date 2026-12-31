@@ -1,0 +1,208 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Desafio as Dados } from '../dados/tipos'
+import { avisoDePerda, porQueEIlegal, porQueNaoEMate } from '../xadrez/explicar'
+import { criarJogo, type Move, type Square } from '../xadrez/regras'
+import { Balao, Mesa, type Tom } from './Mesa'
+import { Tabuleiro, type Marca, type Seta } from './Tabuleiro'
+import { Texto } from './Texto'
+
+type Fase = 'preparo' | 'jogando' | 'espera' | 'certo' | 'solucao'
+type Props = {
+  desafio: Dados
+  /** Título e texto acima do enunciado. */
+  topo: ReactNode
+  /** Botões extras, à direita de Dica e Reiniciar. */
+  acoes?: ReactNode
+  /** `limpo` é falso se o aluno errou ou pediu dica no caminho. */
+  onResolvido?: (limpo: boolean) => void
+}
+
+const separar = (lance: string) => ({
+  de: lance.slice(0, 2) as Square,
+  para: lance.slice(2, 4) as Square,
+  promotion: lance[4],
+})
+const executar = (fen: string, lance: string) => {
+  const { de, para, promotion } = separar(lance)
+  return criarJogo(fen).move({ from: de, to: para, promotion })
+}
+
+/**
+ * Uma posição, uma tarefa. Corrige na hora, explica o erro, volta a posição e
+ * aumenta a ajuda aos poucos: a peça, depois a casa, depois a solução.
+ * Use com key={desafio.id} para recomeçar ao trocar de desafio.
+ */
+export function Desafio({ desafio, topo, acoes, onResolvido }: Props) {
+  const inicial = () => ({
+    fen: desafio.fen,
+    etapa: 0,
+    fase: (desafio.preparo ? 'preparo' : 'jogando') as Fase,
+    ajuda: 0,
+    fala: null as { tom: Tom; texto: string } | null,
+    marcas: {} as Partial<Record<Square, Marca>>,
+    ultimo: null as Seta | null,
+  })
+  const [e, setE] = useState(inicial)
+  const limpo = useRef(true)
+  const espera = useRef<ReturnType<typeof setTimeout>[]>([])
+  const depoisDe = (ms: number, f: () => void) => void espera.current.push(setTimeout(f, ms))
+  const cancelar = () => espera.current.splice(0).forEach(clearTimeout)
+  useEffect(() => cancelar, [])
+
+  const mudar = (parte: Partial<ReturnType<typeof inicial>>) => setE((a) => ({ ...a, ...parte }))
+  const aluno = useMemo(() => {
+    const vez = criarJogo(desafio.fen).turn()
+    return desafio.preparo ? (vez === 'w' ? 'b' : 'w') : vez
+  }, [desafio])
+
+  const esperado = desafio.solucao[e.etapa]
+  const { de, para } = separar(esperado ?? 'a1a1')
+
+  const textoDaAjuda = (nivel: number) => {
+    if (e.etapa > 0) return nivel === 1 ? `Continue com a peça que está em ${de}.` : `Leve a peça de ${de} para ${para}.`
+    return nivel === 1 ? desafio.dicaPeca : desafio.dicaCasa
+  }
+
+  function reiniciar() {
+    cancelar()
+    setE(inicial())
+  }
+
+  function mostrarSolucao(fen: string, etapa: number) {
+    const passos = desafio.solucao.slice(etapa)
+    let atual = fen
+    mudar({ fen, fase: 'solucao', marcas: {}, ultimo: null, fala: { tom: 'dica', texto: 'Veja como se faz…' } })
+    passos.forEach((passo, i) =>
+      depoisDe(700 * (i + 1), () => {
+        const l = executar(atual, passo)
+        atual = l.after
+        mudar({
+          fen: atual,
+          ultimo: { de: l.from, para: l.to },
+          ...(i === passos.length - 1 && {
+            marcas: { [l.to]: 'certo' },
+            fala: { tom: 'dica', texto: `Esta é a solução. ${desafio.acerto} Agora repita você!` },
+          }),
+        })
+      }),
+    )
+  }
+
+  function pedirAjuda() {
+    limpo.current = false
+    const ajuda = e.ajuda + 1
+    if (ajuda >= 3) return mostrarSolucao(e.fen, e.etapa)
+    mudar({ ajuda, fala: { tom: 'dica', texto: textoDaAjuda(ajuda) } })
+  }
+
+  function aoLancar(l: Move) {
+    cancelar()
+    const lance = l.from + l.to + (l.promotion ?? '')
+    const certo =
+      desafio.objetivo === 'mate'
+        ? criarJogo(l.after).isCheckmate()
+        : lance === esperado || (e.etapa === 0 && !!desafio.tambem?.includes(lance))
+    const ultimo = { de: l.from, para: l.to }
+
+    if (certo) {
+      const resposta = desafio.objetivo === 'lance' ? desafio.solucao[e.etapa + 1] : undefined
+      if (!resposta) {
+        mudar({ fen: l.after, ultimo, fase: 'certo', ajuda: 0, marcas: { [l.to]: 'certo' }, fala: { tom: 'certo', texto: desafio.acerto } })
+        onResolvido?.(limpo.current)
+        return
+      }
+      mudar({ fen: l.after, ultimo, fase: 'espera', ajuda: 0, marcas: { [l.to]: 'certo' }, fala: { tom: 'certo', texto: desafio.parcial ?? 'Isso! Continue.' } })
+      depoisDe(800, () => {
+        const r = executar(l.after, resposta)
+        mudar({ fen: r.after, ultimo: { de: r.from, para: r.to }, fase: 'jogando', etapa: e.etapa + 2, marcas: {} })
+      })
+      return
+    }
+
+    limpo.current = false
+    const ajuda = e.ajuda + 1
+    const motivo =
+      (e.etapa === 0 && desafio.erros?.[lance]) ||
+      (desafio.objetivo === 'mate'
+        ? porQueNaoEMate(l)
+        : [avisoDePerda(l), (e.etapa === 0 && desafio.erroGeral) || 'Não é esse o lance.'].filter(Boolean).join(' '))
+    const proximo = ajuda < 3 ? ` Dica: ${textoDaAjuda(ajuda)}` : ' Vou mostrar a solução.'
+    mudar({ fen: l.after, ultimo, fase: 'espera', marcas: { [l.to]: 'erro' }, fala: { tom: 'erro', texto: motivo + proximo } })
+    depoisDe(ajuda < 3 ? 1400 : 3200, () =>
+      ajuda < 3 ? mudar({ fen: e.fen, ultimo: null, fase: 'jogando', marcas: {}, ajuda }) : mostrarSolucao(e.fen, e.etapa),
+    )
+  }
+
+  function verPreparo() {
+    const l = executar(desafio.fen, desafio.preparo!.lance)
+    mudar({ fen: l.after, ultimo: { de: l.from, para: l.to }, fase: 'jogando', fala: null })
+  }
+
+  const jogando = e.fase === 'jogando'
+  const marcas = jogando
+    ? { ...(e.ajuda >= 1 && { [de]: 'dica' as const }), ...(e.ajuda >= 2 && { [para]: 'alvo' as const }) }
+    : e.marcas
+  const enunciado = e.fase === 'preparo' ? desafio.preparo!.texto : desafio.instrucao
+
+  return (
+    <Mesa
+      topo={
+        <>
+          {topo}
+          <p className="mt-3 text-lg font-medium">
+            <Texto>{enunciado}</Texto>
+          </p>
+        </>
+      }
+      tabuleiro={
+        <Tabuleiro
+          fen={e.fen}
+          rotulo={`Tabuleiro do exercício. ${aluno === 'w' ? 'Você joga com as brancas' : 'Você joga com as pretas'}.`}
+          jogaCom={jogando ? aluno : null}
+          virado={aluno === 'b'}
+          marcas={marcas}
+          setas={jogando && e.ajuda >= 2 ? [{ de, para }] : []}
+          ultimo={e.ultimo}
+          onLance={aoLancar}
+          onIlegal={(a, b) => mudar({ fala: { tom: 'dica', texto: porQueEIlegal(e.fen, a, b) } })}
+        />
+      }
+      base={
+        <>
+          <Balao tom={e.fala?.tom}>
+            {e.fala ? (
+              <Texto>{e.fala.texto}</Texto>
+            ) : e.fase === 'preparo' ? (
+              'Toque no botão abaixo quando estiver pronto.'
+            ) : (
+              'Toque em uma peça sua para ver aonde ela pode ir. Depois toque na casa de destino.'
+            )}
+          </Balao>
+          <div className="flex flex-wrap gap-3">
+            {e.fase === 'preparo' ? (
+              <button type="button" className="botao botao-verde" onClick={verPreparo}>
+                {desafio.preparo!.botao}
+              </button>
+            ) : (
+              <>
+                {e.fase !== 'certo' && e.fase !== 'solucao' && (
+                  <button type="button" className="botao acao" onClick={pedirAjuda} disabled={!jogando}>
+                    {['Ver dica', 'Ver outra dica', 'Ver solução'][e.ajuda] ?? 'Ver solução'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`botao ${e.fase === 'solucao' ? 'botao-verde' : 'acao'}`}
+                  onClick={reiniciar}
+                >
+                  {e.fase === 'solucao' ? 'Agora eu faço' : 'Reiniciar'}
+                </button>
+              </>
+            )}
+            {acoes}
+          </div>
+        </>
+      }
+    />
+  )
+}
