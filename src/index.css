@@ -1,21 +1,21 @@
 /*
  * Decisões de design
- * - Paleta do pedido: marrom quente, verde-tabuleiro e creme. As seções alternam faixas inteiras
- *   dessas cores, como as casas do tabuleiro. Um único tema: o creme já faz o papel do claro.
- * - Assinatura: o passeio do cavalo (src/dados/passeio.ts). Aparece como linha no topo, como marca
- *   e, no fim da página, como o mapa do progresso do aluno.
- * - Gabarito nos títulos e botões, Inter no texto corrido. Tudo embutido, assim como as peças.
+ * - A organização segue a dos grandes sites de xadrez: menu com ícones na lateral, tabuleiro grande,
+ *   painel escuro ao lado, botões verdes com relevo. No celular o menu vira abas no pé da tela.
+ *   Nome, marca, personagens e desenho das peças são próprios.
+ * - Um fundo só, marrom quente. O que se destaca é painel (mais escuro) ou botão (mais claro).
+ * - Cada seção tem uma cor de ícone; o resto da cor fica para o tabuleiro e para o verde de ação.
+ * - Montserrat nos títulos e botões, Inter no texto corrido. Tudo embutido, assim como as peças.
  * - Texto escuro sobre o verde dos botões (branco sobre #81b64c não atinge contraste AA).
- * - Amarelo é reservado para "olhe aqui": seleção, dica e seta.
- * - Ao lado de todo tabuleiro há um painel da mesma altura: tarefa em cima, botões embaixo.
- * - Raios: 1.25rem no painel, 0.75rem no que mora dentro dele.
+ * - Quem explica é sempre o professor (o cavalo), em balão branco.
+ * - Raios: 0.625rem no painel, 0.5rem no que mora dentro dele, 0.3rem no tabuleiro e nos retratos.
  */
 @import 'tailwindcss';
 
 @font-face {
-  font-family: 'Gabarito';
-  src: url('./fontes/gabarito-latin.woff2') format('woff2');
-  font-weight: 400 900;
+  font-family: 'Montserrat';
+  src: url('./fontes/montserrat-latin.woff2') format('woff2');
+  font-weight: 600 900;
   font-display: swap;
 }
 @font-face {
@@ -32,31 +32,33 @@
 
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-titulo: 'Gabarito', var(--font-sans);
+  --font-titulo: 'Montserrat', var(--font-sans);
   --font-pecas: 'Pecas Xadrez Facil', 'DejaVu Sans', 'Segoe UI Symbol', 'Apple Symbols', sans-serif;
 
   --color-fundo: #312e2b;
   --color-fundo-escuro: #272522;
-  --color-painel: #3d3935;
+  --color-fosso: #1f1d1b;
+  --color-painel: #413d39;
+  --color-painel-claro: #504b46;
   --color-borda: #57524d;
   --color-verde: #81b64c;
-  --color-verde-claro: #97c965;
+  --color-verde-claro: #95c860;
   --color-verde-sombra: #4d7a28;
   --color-verde-tinta: #1a2410;
   --color-casa: #769656;
   --color-casa-media: #a3b684;
-  --color-mata: #35472a;
-  --color-mata-clara: #41573a;
   --color-creme: #eeeed2;
   --color-creme-claro: #fafaf0;
   --color-creme-borda: #d3d3b2;
   --color-tinta: #262421;
-  --color-tinta-clara: #45413b;
-  --color-tinta-suave: #55514a;
   --color-texto: #ffffff;
   --color-texto-suave: #e8e6e1;
+  --color-texto-fraco: #b5b0a8;
+  --color-peca-preta: #5a5551;
   --color-amarelo: #f7cf46;
-  --color-ambar: #f0a81c;
+  --color-ambar: #f5a623;
+  --color-laranja: #f09a38;
+  --color-azul: #74a9d1;
   --color-vermelho: #c93624;
   --color-certo: #cfe8b4;
   --color-certo-tinta: #1c2a10;
@@ -68,8 +70,8 @@
   --color-coordenada-clara: #4c6833;
   --color-foco-casa: #1b5fd9;
 
-  --radius-painel: 1.25rem;
-  --radius-item: 0.75rem;
+  --radius-painel: 0.625rem;
+  --radius-item: 0.5rem;
   --ease-pouso: cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
@@ -77,6 +79,7 @@
   html {
     scroll-behavior: smooth;
     scroll-padding-top: 4.25rem;
+    scroll-padding-bottom: 5rem;
     overflow-x: clip;
     color-scheme: dark;
     scrollbar-color: var(--color-borda) var(--color-fundo-escuro);
@@ -100,19 +103,19 @@
     font-family: var(--font-titulo);
     color: var(--color-texto);
     font-weight: 800;
-    line-height: 1.04;
-    letter-spacing: -0.02em;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
     text-wrap: balance;
     overflow-wrap: break-word;
   }
   h1 {
-    font-size: clamp(2.6rem, 5.4vw, 4.75rem);
+    font-size: clamp(2.1rem, 3.3vw, 3.3rem);
   }
   h2 {
-    font-size: clamp(2.1rem, 4.2vw, 3.4rem);
+    font-size: clamp(1.6rem, 2.6vw, 2.2rem);
   }
   h3 {
-    font-size: clamp(1.45rem, 2.2vw, 1.8rem);
+    font-size: clamp(1.25rem, 1.7vw, 1.45rem);
     font-weight: 700;
     line-height: 1.15;
     letter-spacing: -0.01em;
@@ -133,59 +136,279 @@
 }
 
 @layer components {
-  /* Cada faixa diz de que cor é o painel e o que fica dentro dele. */
-  .faixa {
-    --painel: var(--color-painel);
-    --dentro: rgb(0 0 0 / 0.22);
+  /*
+   * Esqueleto. No computador o menu fica preso à esquerda; em telas menores ele se divide em
+   * barra no topo (marca, som) e abas no pé (seções). É o mesmo HTML nos dois casos.
+   */
+  :root {
+    --painel: var(--color-fundo-escuro);
+    --dentro: var(--color-fosso);
     --linha: rgb(255 255 255 / 0.12);
-    --sutil: rgb(255 255 255 / 0.1);
-    --sutil-forte: rgb(255 255 255 / 0.18);
+    --sutil: var(--color-painel);
+    --sutil-forte: var(--color-painel-claro);
     --forte: var(--color-texto);
-    --lado: max(1rem, env(safe-area-inset-left), 4vw);
-    position: relative;
-    padding-block: clamp(3.25rem, 7vw, 6.5rem);
-    padding-inline: var(--lado);
+    --lado: max(1rem, env(safe-area-inset-left), 3vw);
+    --abas: calc(3.9rem + env(safe-area-inset-bottom));
   }
-  .faixa-escura {
+  .lateral {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 3.75rem;
+    padding-inline: max(0.75rem, env(safe-area-inset-left)) max(0.5rem, env(safe-area-inset-right));
     background: var(--color-fundo-escuro);
-    --painel: var(--color-fundo);
   }
-  .faixa-mata {
-    background: var(--color-mata);
-    --painel: var(--color-mata-clara);
+  .lateral .marca {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    margin-right: auto;
+    font-family: var(--font-titulo);
+    font-size: 1.2rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--color-texto);
   }
-  .faixa-creme {
-    background: var(--color-creme);
-    color: var(--color-tinta);
-    --painel: var(--color-creme-claro);
-    --dentro: var(--color-creme);
-    --linha: var(--color-creme-borda);
-    --sutil: rgb(38 36 33 / 0.08);
-    --sutil-forte: rgb(38 36 33 / 0.15);
-    --forte: var(--color-tinta);
+  .menu {
+    position: fixed;
+    inset: auto 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--color-fundo-escuro);
+    border-top: 1px solid var(--linha);
   }
-  @media (width < 56rem) {
-    /* Sem o painel em volta, a fala precisa se destacar da própria faixa. */
-    .faixa-creme {
-      --dentro: var(--color-creme-claro);
+  .menu ul {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    max-width: 40rem;
+    margin-inline: auto;
+  }
+  .menu a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    height: 3.85rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-texto-fraco);
+  }
+  .menu a:focus-visible {
+    outline-offset: -3px;
+  }
+  .menu svg {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+  .menu a[aria-current] {
+    color: var(--color-texto);
+    background: var(--color-painel);
+  }
+  .menu .longo,
+  .andamento,
+  .lateral .convite {
+    display: none;
+  }
+  .som .rotulo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Ícone de duas camadas: contorno na cor da seção, miolo da mesma cor mais fraca. */
+  .icone {
+    stroke-width: 2.25;
+    fill: color-mix(in srgb, currentColor 28%, transparent);
+  }
+  body {
+    padding-bottom: var(--abas);
+  }
+  @media (height < 30rem) and (width < 64rem) {
+    .lateral {
+      position: static;
     }
   }
-  .faixa-creme :is(h2, h3) {
-    color: var(--color-tinta);
+  @media (width >= 64rem) {
+    html {
+      scroll-padding-block: 0;
+    }
+    body {
+      padding-bottom: 0;
+    }
+    #raiz {
+      display: grid;
+      grid-template-columns: 6rem minmax(0, 1fr);
+    }
+    #raiz > :is(main, footer) {
+      grid-column: 2;
+    }
+    .lateral {
+      grid-row: 1 / span 2;
+      align-self: start;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.4rem;
+      height: 100svh;
+      padding: 0.9rem 0.4rem;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .lateral .marca {
+      flex-direction: column;
+      margin: 0 0 0.6rem;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+    .menu {
+      position: static;
+      padding: 0;
+      border: 0;
+    }
+    .menu ul {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+    .menu a {
+      height: auto;
+      min-height: 4rem;
+      border-radius: var(--radius-item);
+      font-size: 0.8125rem;
+      color: var(--color-texto-suave);
+    }
+    .menu a:hover {
+      background: var(--color-fundo);
+      color: var(--color-texto);
+    }
+    .menu a[aria-current] {
+      background: var(--color-painel);
+    }
+    .lateral .convite {
+      display: flex;
+      margin-top: 0.5rem;
+      padding-inline: 0.3rem;
+      font-size: 0.8125rem;
+    }
+    .andamento {
+      display: block;
+      margin-top: auto;
+      padding: 0.5rem 0.4rem;
+      font-size: 0.8125rem;
+      line-height: 1.35;
+      text-align: center;
+    }
+    .lateral .som {
+      width: 100%;
+    }
   }
-  .faixa-creme :focus-visible,
-  .glossario :focus-visible {
-    outline-color: var(--color-tinta);
+  @media (width >= 80rem) {
+    #raiz {
+      grid-template-columns: 14.75rem minmax(0, 1fr);
+    }
+    .lateral {
+      padding: 1rem 0.6rem;
+    }
+    .lateral .marca {
+      flex-direction: row;
+      margin-bottom: 0.9rem;
+      padding-inline: 0.5rem;
+      font-size: 1.2rem;
+      text-align: left;
+    }
+    .menu a {
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: 0.75rem;
+      min-height: 3.1rem;
+      padding-inline: 0.7rem;
+      font-family: var(--font-titulo);
+      font-size: 0.95rem;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+    .menu svg {
+      flex: none;
+    }
+    .menu .curto {
+      display: none;
+    }
+    .menu .longo {
+      display: inline;
+    }
+    .lateral .convite {
+      margin: 0.8rem 0.1rem 0;
+      font-size: 1rem;
+    }
+    .lateral .som {
+      justify-content: flex-start;
+      padding-inline: 0.7rem;
+    }
+    .som .rotulo {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+    }
+    .andamento {
+      padding-inline: 0.7rem;
+      font-size: 0.9375rem;
+      text-align: left;
+    }
+  }
+
+  .faixa {
+    position: relative;
+    padding-block: clamp(1.75rem, 3.6vw, 3.25rem);
+    padding-inline: var(--lado);
   }
   .miolo {
     position: relative;
-    max-width: 78rem;
+    max-width: 80rem;
     margin-inline: auto;
   }
-  .chamada {
-    max-width: 58ch;
-    margin-top: 1rem;
-    font-size: 1.125rem;
+  .painel {
+    border-radius: var(--radius-painel);
+    background: var(--painel);
+  }
+  /* Título de seção: ícone colorido, nome, uma frase e, à direita, o placar da seção. */
+  .cabeca {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 3rem;
+    margin-bottom: 1.5rem;
+  }
+  .cabeca h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .cabeca h2 > svg {
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+  }
+  .cabeca p {
+    max-width: 66ch;
+    text-wrap: pretty;
+    margin-top: 0.6rem;
+  }
+  .cabeca .placar {
+    width: 100%;
+    max-width: 17rem;
+  }
+  .cabeca .placar p {
+    margin: 0 0 0.5rem;
+    font-weight: 600;
+    color: var(--color-texto);
   }
 
   /*
@@ -207,11 +430,9 @@
     flex-wrap: wrap;
     gap: 0.75rem;
   }
-  @media (width < 30rem) {
-    /* No celular os botões preenchem a linha, sem sobras à direita. */
-    .acoes > .botao {
-      flex: 1 1 auto;
-    }
+  /* Os botões preenchem a linha do painel, sem sobras à direita. */
+  .acoes > .botao {
+    flex: 1 1 auto;
   }
   @media (width < 24rem) {
     /* O cartão do fim da partida precisa caber dentro do tabuleiro. */
@@ -226,11 +447,11 @@
   }
   @media (width >= 56rem) {
     .mesa {
-      --folga: clamp(1.25rem, 2.4vw, 2.25rem);
-      grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+      --folga: clamp(1rem, 1.6vw, 1.5rem);
+      grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
       grid-template-rows: auto 1fr;
-      gap: 0 clamp(1rem, 2vw, 1.75rem);
-      max-width: calc((100svh - 7rem) * 1.95);
+      gap: 0 clamp(0.9rem, 1.6vw, 1.5rem);
+      max-width: calc((100svh - 3rem) * 1.7);
       margin-inline: auto;
     }
     .mesa::before {
@@ -250,12 +471,7 @@
     .mesa > .base {
       grid-area: 2 / 2;
       align-self: stretch;
-      padding: 1.25rem var(--folga) var(--folga);
-    }
-    .mesa > .jogo {
-      grid-area: 1 / 2 / span 2;
-      gap: 1.4rem;
-      padding-top: var(--folga);
+      padding: 1rem var(--folga) var(--folga);
     }
     .mesa .acoes {
       margin-top: auto;
@@ -286,22 +502,24 @@
   }
 
   .botao {
+    --relevo: rgb(0 0 0 / 0.35);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.55rem;
     min-height: 2.875rem;
-    padding: 0.55rem 1.15rem;
+    padding: 0.5rem 1.1rem;
     border-radius: var(--radius-item);
     font-family: var(--font-titulo);
-    font-size: 1.0625rem;
-    font-weight: 600;
+    font-size: 1rem;
+    font-weight: 700;
     line-height: 1.2;
     text-align: center;
     background: var(--sutil);
     color: var(--forte);
+    box-shadow: 0 3px 0 var(--relevo);
     transition:
-      transform 0.12s,
+      transform 0.1s,
       background-color 0.12s;
   }
   .botao > svg {
@@ -314,51 +532,72 @@
   }
   .botao:active:not(:disabled) {
     transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--relevo);
   }
   .botao:disabled {
     opacity: 0.42;
   }
   .botao-verde {
+    --relevo: var(--color-verde-sombra);
     background: var(--color-verde);
     color: var(--color-verde-tinta);
-    font-weight: 700;
-    box-shadow: 0 4px 0 var(--color-verde-sombra);
+    font-weight: 800;
   }
   .botao-verde:hover:not(:disabled) {
     background: var(--color-verde-claro);
   }
-  .botao-verde:active:not(:disabled) {
-    box-shadow: 0 2px 0 var(--color-verde-sombra);
+  .botao-grande {
+    min-height: 3.5rem;
+    padding-inline: 1.6rem;
+    font-size: 1.15rem;
   }
-  .botao-verde:disabled {
+  .botao-liso,
+  .botao-liso:active:not(:disabled) {
+    background: transparent;
     box-shadow: none;
   }
-  .botao-grande {
-    min-height: 3.6rem;
-    padding-inline: 1.7rem;
-    font-size: 1.2rem;
+  /* Os dois botões da abertura: figura, nome e uma linha de explicação. */
+  .botao-heroi {
+    justify-content: flex-start;
+    gap: 1.1rem;
+    width: 100%;
+    min-height: 5.4rem;
+    padding: 0.8rem 1.25rem;
+    border-radius: 0.75rem;
+    font-size: clamp(1.15rem, 1.7vw, 1.4rem);
+    text-align: left;
+    box-shadow: 0 5px 0 var(--relevo);
   }
-  .botao-tinta {
-    background: var(--color-tinta);
-    color: var(--color-creme-claro);
+  .botao-heroi > svg {
+    width: 3rem;
+    height: 3rem;
   }
-  .botao-tinta:hover:not(:disabled) {
-    background: var(--color-tinta-clara);
+  .botao-heroi small {
+    display: block;
+    margin-top: 0.2rem;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 500;
   }
   .botao-icone {
     width: 2.875rem;
     padding: 0;
   }
-  /* Comandos da partida: desenho em cima, nome embaixo. */
-  .botao-alto {
+  /* Comandos no pé do painel da partida: desenho em cima, nome embaixo. */
+  .comandos {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .comandos > .botao {
     flex-direction: column;
     gap: 0.35rem;
-    padding: 0.7rem 0.4rem;
-    font-size: 1rem;
+    padding: 0.65rem 0.3rem;
+    font-size: 0.9375rem;
   }
-  .botao-alto > svg {
-    width: 1.4em;
-    height: 1.4em;
+  .comandos > .botao > svg {
+    width: 1.5rem;
+    height: 1.5rem;
   }
   .botao-perigo {
     background: var(--color-vermelho);
@@ -383,9 +622,6 @@
     background: var(--color-amarelo);
     opacity: 1;
   }
-  .faixa-creme .niveis > [data-usada] {
-    background: var(--color-ambar);
-  }
 
   .termo {
     display: inline;
@@ -400,7 +636,7 @@
   }
   .glossario {
     position: fixed;
-    inset: auto 1rem max(1rem, env(safe-area-inset-bottom));
+    inset: auto 1rem calc(var(--abas) + 0.75rem);
     margin-inline: auto;
     width: auto;
     max-width: 30rem;
@@ -427,16 +663,41 @@
   .peca > span {
     grid-area: 1 / 1;
   }
+  /*
+   * Peça cheia. A silhueta de baixo dá o contorno e a cor dos vincos; o símbolo Unicode por cima,
+   * vazado nos vincos, recebe a luz.
+   */
+  .peca {
+    --contorno: #4a4642;
+    --vinco: #8b8781;
+    --luz: linear-gradient(#fff 45%, #dcd9d3);
+  }
+  .peca[data-cor='b'] {
+    --contorno: #2a2724;
+    --vinco: #9a958e;
+    --luz: linear-gradient(#66615c 35%, #45413d);
+  }
+  .peca > :first-child {
+    color: var(--vinco);
+    paint-order: stroke fill;
+    -webkit-text-stroke: 0.055em var(--contorno);
+    text-shadow: 0 0.03em 0.04em rgb(0 0 0 / 0.35);
+  }
   .peca > :last-child {
-    color: var(--color-tinta);
+    background: var(--luz);
+    background-clip: text;
+    color: transparent;
   }
-  .peca[data-cor='w'] > :first-child {
-    color: var(--color-texto);
-    text-shadow: 0 0.035em 0.05em rgb(0 0 0 / 0.45);
+  /* Fora do tabuleiro o fundo é escuro: as pretas ganham contorno claro. */
+  .capturas .peca[data-cor='b'],
+  .escolha .peca[data-cor='b'] {
+    --contorno: #e0dbd2;
+    --luz: linear-gradient(#4a4641, #33302c);
   }
-  .peca[data-cor='b'] > :first-child {
-    color: var(--color-texto-suave);
-    text-shadow: 0 0.035em 0.05em rgb(0 0 0 / 0.35);
+  .retrato {
+    display: block;
+    flex: none;
+    border-radius: 0.3rem;
   }
 
   .tabuleiro {
@@ -447,10 +708,7 @@
     /* tom médio: esconde a emenda entre casas quando a largura não é múltipla de 8 */
     background: linear-gradient(var(--color-casa-media) 0 0) content-box;
     container-type: inline-size;
-    border-radius: 0.6rem;
-    box-shadow:
-      0 0 0 1px rgb(0 0 0 / 0.18),
-      0 1.4rem 2.6rem -1rem rgb(0 0 0 / 0.5);
+    border-radius: 0.3rem;
     isolation: isolate;
     -webkit-tap-highlight-color: transparent;
   }
@@ -532,14 +790,11 @@
     color: var(--color-coordenada-clara);
   }
 
-  .casa[data-ultimo] {
-    background-image: linear-gradient(rgb(247 207 70 / 0.42) 0 0);
-  }
-  .casa[data-marca='foco'] {
-    background-image: linear-gradient(rgb(247 207 70 / 0.55) 0 0);
-  }
+  /* Lance feito e casa escolhida: o amarelo-limão que todo site de xadrez usa. */
+  .casa[data-ultimo],
+  .casa[data-marca='foco'],
   .casa[data-selecionada] {
-    background-image: linear-gradient(rgb(247 207 70 / 0.72) 0 0);
+    background-image: linear-gradient(rgb(255 255 51 / 0.5) 0 0);
   }
   .casa[data-marca='certo'] {
     background-image: linear-gradient(rgb(104 178 40 / 0.85) 0 0);
@@ -574,22 +829,262 @@
   .casa[data-alvo]::after {
     content: '';
     position: absolute;
-    inset: 34%;
+    inset: 33%;
     border-radius: 50%;
-    background: rgb(28 32 20 / 0.38);
+    background: rgb(0 0 0 / 0.24);
     z-index: 2;
     pointer-events: none;
   }
   .casa[data-alvo='captura']::after {
     inset: 3%;
     background: none;
-    border: 1.1cqw solid rgb(28 32 20 / 0.42);
+    border: 1.15cqw solid rgb(0 0 0 / 0.24);
     z-index: 0;
   }
   @media (hover: hover) {
     .casa[data-alvo]:hover {
-      background-image: linear-gradient(rgb(247 207 70 / 0.45) 0 0);
+      background-image: linear-gradient(rgb(255 255 51 / 0.4) 0 0);
     }
+  }
+
+  /* Selo no canto da casa: diz se o lance foi bom sem precisar ler o painel. */
+  .selo {
+    position: absolute;
+    top: -14%;
+    right: -14%;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 42%;
+    height: 42%;
+    border-radius: 50%;
+    background: var(--color-verde-sombra);
+    color: var(--color-texto);
+    font-family: var(--font-titulo);
+    font-size: 3.3cqw;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    box-shadow: 0 0.3cqw 0.5cqw rgb(0 0 0 / 0.4);
+    pointer-events: none;
+    animation: carimbar 0.25s var(--ease-pouso);
+  }
+  .selo > svg {
+    width: 68%;
+    height: 68%;
+    stroke-width: 3.5;
+  }
+  .selo[data-tipo='erro'],
+  .selo[data-tipo='grave'],
+  .selo[data-tipo='mate'] {
+    background: var(--color-vermelho);
+  }
+  .selo[data-tipo='duvida'] {
+    background: var(--color-ambar);
+    color: var(--color-tinta);
+  }
+  .casa:nth-child(-n + 8) > .selo {
+    top: 2%;
+  }
+  .casa:nth-child(8n) > .selo {
+    right: 2%;
+  }
+  @keyframes carimbar {
+    from {
+      opacity: 0;
+      transform: scale(0.3);
+    }
+  }
+
+  /* Barra de vantagem: quanto mais creme, melhor para as brancas. */
+  .com-vantagem {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .vantagem {
+    height: 0.6rem;
+    overflow: hidden;
+    background: var(--color-peca-preta);
+  }
+  .vantagem > div {
+    height: 100%;
+    background: var(--color-creme-claro);
+    transform: scaleX(var(--parte));
+    transform-origin: left;
+    transition: transform 0.6s var(--ease-pouso);
+  }
+  .vantagem[data-virada] > div {
+    transform-origin: right;
+  }
+  @media (width >= 40rem) {
+    .com-vantagem {
+      grid-template-columns: 1.1rem minmax(0, 1fr);
+    }
+    .vantagem {
+      height: auto;
+      border-radius: 0.2rem;
+    }
+    .vantagem > div {
+      transform: scaleY(var(--parte));
+      transform-origin: bottom;
+    }
+    .vantagem[data-virada] > div {
+      transform-origin: top;
+    }
+  }
+
+  /* Painel da partida: abas no topo, conversa, lances e comandos. */
+  .mesa > .jogo {
+    gap: 0;
+  }
+  .jogo {
+    border-radius: var(--radius-painel);
+    background: var(--painel);
+    overflow: hidden;
+  }
+  .abas {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--color-fosso);
+  }
+  .abas > button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3.25rem;
+    font-family: var(--font-titulo);
+    font-weight: 700;
+    color: var(--color-texto-fraco);
+  }
+  .abas > button:hover {
+    color: var(--color-texto);
+  }
+  .abas > button:focus-visible {
+    outline-offset: -3px;
+  }
+  .abas > button[aria-pressed='true'] {
+    background: var(--painel);
+    color: var(--color-texto);
+    box-shadow: inset 0 3px 0 var(--color-verde);
+  }
+  .abas svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  @media (width < 23rem) {
+    .abas svg {
+      display: none;
+    }
+  }
+  .jogo > .corpo {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1rem;
+    min-height: 0;
+    padding: 1rem;
+  }
+  @media (width >= 56rem) {
+    .mesa > .jogo {
+      grid-area: 1 / 2 / span 2;
+      padding: 0;
+    }
+    .jogo > .corpo {
+      padding: 1rem var(--folga) var(--folga);
+    }
+  }
+  /* Cartões de escolha (adversário e cor): o rádio some, a moldura verde fala por ele. */
+  .escolha {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 0.2rem;
+    padding: 0.8rem 0.6rem;
+    border-radius: var(--radius-item);
+    background: var(--sutil);
+    text-align: center;
+    cursor: pointer;
+  }
+  .escolha:hover {
+    background: var(--sutil-forte);
+  }
+  .escolha:has(:checked) {
+    box-shadow: inset 0 0 0 3px var(--color-verde);
+  }
+  .escolha:has(:focus-visible) {
+    outline: 3px solid var(--color-amarelo);
+    outline-offset: 2px;
+  }
+  .lances {
+    position: relative;
+    height: 11rem;
+    overflow-y: auto;
+    border-radius: var(--radius-item);
+    background: var(--color-fosso);
+    font-variant-numeric: tabular-nums;
+  }
+  .lances > li {
+    display: grid;
+    grid-template-columns: 2.75rem 1fr 1fr;
+    align-items: center;
+    padding-inline: 0.75rem;
+  }
+  .lances > li:nth-child(even) {
+    background: rgb(255 255 255 / 0.05);
+  }
+  .lances button {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 0.35rem;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    border-radius: 0.25rem;
+    font-weight: 600;
+    color: var(--color-texto);
+  }
+  .lances button:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+  .lances button:focus-visible {
+    outline-offset: -3px;
+  }
+  .lances button[aria-current] {
+    background: var(--color-painel-claro);
+    box-shadow: inset 0 -3px 0 var(--color-texto-fraco);
+  }
+  .lances .nota {
+    display: grid;
+    place-items: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 50%;
+    background: var(--color-vermelho);
+    font-family: var(--font-titulo);
+    font-size: 0.8rem;
+    font-weight: 900;
+    letter-spacing: -0.05em;
+  }
+  @media (width >= 56rem) {
+    .lances {
+      flex: 1 1 0;
+      height: auto;
+      min-height: 7rem;
+    }
+  }
+  @media (width >= 56rem) and (pointer: fine) {
+    .lances button {
+      min-height: 2.1rem;
+    }
+  }
+  .navegar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+  .navegar > .botao {
+    padding: 0;
   }
 
   .setas {
@@ -658,20 +1153,49 @@
     align-content: center;
   }
 
-  /* Fala do professor: a mesma peça de texto dá instrução, acerto e erro. */
-  .balao {
+  /* Fala do professor: retrato e balão. A mesma peça dá instrução, acerto e erro. */
+  .fala {
     display: flex;
-    gap: 0.75rem;
-    padding: 0.95rem 1.1rem;
+    align-items: flex-start;
+    gap: 0.9rem;
+  }
+  .fala > .retrato {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+  .balao {
+    position: relative;
+    display: flex;
+    flex: 1;
+    gap: 0.65rem;
+    min-width: 0;
+    min-height: 3.25rem;
+    align-items: center;
+    padding: 0.75rem 1rem;
     border-radius: var(--radius-item);
-    background: var(--dentro);
-    color: var(--forte);
+    background: var(--color-texto);
+    color: var(--color-tinta);
+    line-height: 1.5;
+  }
+  .balao::before {
+    content: '';
+    position: absolute;
+    top: 1rem;
+    left: -0.6rem;
+    width: 0.7rem;
+    height: 1.1rem;
+    background: inherit;
+    clip-path: polygon(100% 0, 0 50%, 100% 100%);
   }
   .balao > svg {
     flex: none;
+    align-self: flex-start;
     width: 1.45rem;
     height: 1.45rem;
     margin-top: 0.1rem;
+  }
+  .balao :focus-visible {
+    outline-color: var(--color-tinta);
   }
   .balao[data-tom='certo'] {
     background: var(--color-certo);
@@ -723,7 +1247,7 @@
     color: var(--color-verde-tinta);
   }
   .ficha[data-atual] {
-    background: var(--color-creme);
+    background: var(--color-creme-claro);
     color: var(--color-tinta);
   }
 
@@ -775,7 +1299,7 @@
   }
   .trilha .ficha[data-atual],
   .trilha button:hover .ficha[data-atual] {
-    background: var(--color-creme);
+    background: var(--color-creme-claro);
   }
   @media (width < 40rem) {
     /* Sai da vista, mas o leitor de tela continua lendo o nome da lição. */
@@ -791,8 +1315,8 @@
   @media (width >= 80rem) {
     .com-trilha {
       display: grid;
-      grid-template-columns: 15rem minmax(0, 1fr);
-      gap: 2.5rem;
+      grid-template-columns: 14rem minmax(0, 1fr);
+      gap: 1.5rem;
     }
     .trilha {
       grid-template-columns: none;
@@ -824,7 +1348,7 @@
   .barra {
     height: 0.6rem;
     border-radius: 1rem;
-    background: rgb(0 0 0 / 0.35);
+    background: var(--color-fosso);
     overflow: hidden;
   }
   .barra > div {
@@ -835,25 +1359,7 @@
     transition: transform 0.5s var(--ease-pouso);
   }
 
-  /* Passeio do cavalo: linha solta no topo da página, trama com progresso no fim. */
-  .linha-passeio {
-    position: absolute;
-    pointer-events: none;
-    fill: none;
-    stroke: var(--color-texto);
-    stroke-opacity: 0.055;
-    stroke-width: 0.05;
-    stroke-linejoin: round;
-  }
-  .linha-passeio path {
-    stroke-dasharray: 1;
-    animation: riscar 5s var(--ease-pouso) backwards;
-  }
-  @keyframes riscar {
-    from {
-      stroke-dashoffset: 1;
-    }
-  }
+  /* Passeio do cavalo: trama com o progresso, no fim da página. */
   .passeio {
     position: relative;
     aspect-ratio: 1;

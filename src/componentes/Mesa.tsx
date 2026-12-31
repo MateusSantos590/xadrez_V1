@@ -1,5 +1,6 @@
 import { CircleCheck, CircleX, Lightbulb } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Retrato } from './Retrato'
 
 /** Arrumação padrão de toda tela com tabuleiro: enunciado, tabuleiro, resposta e botões. */
 export function Mesa({ topo, tabuleiro, base, acoes }: Record<'topo' | 'tabuleiro' | 'base' | 'acoes', ReactNode>) {
@@ -26,7 +27,8 @@ const DESENHO = {
 /** Fala do professor. Leitores de tela anunciam cada mudança. */
 export function Balao({ tom = 'neutro', children }: { tom?: Tom; children: ReactNode }) {
   return (
-    <div role="status">
+    <div role="status" className="fala">
+      <Retrato quem="professor" />
       {/* a chave reinicia a animação quando o tom muda */}
       <div key={tom} className="balao" data-tom={tom}>
         {DESENHO[tom]}
@@ -48,6 +50,41 @@ export function Barra({ feitas, total, rotulo }: { feitas: number; total: number
       aria-valuetext={`${feitas} de ${total}`}
     >
       <div style={{ transform: `scaleX(${feitas / total})` }} />
+    </div>
+  )
+}
+
+/** Título de seção: ícone, nome, uma frase e, se houver, o placar do que já foi feito. */
+export function Cabeca({
+  id,
+  icone,
+  titulo,
+  children,
+  placar,
+}: {
+  id: string
+  icone: ReactNode
+  titulo: string
+  children?: ReactNode
+  placar?: { feitas: number; total: number; texto: string; rotulo: string }
+}) {
+  return (
+    <div className="cabeca">
+      <div>
+        <h2 id={id}>
+          {icone}
+          {titulo}
+        </h2>
+        {children && <p>{children}</p>}
+      </div>
+      {placar && (
+        <div className="placar">
+          <p>
+            {placar.feitas} de {placar.total} {placar.texto}
+          </p>
+          <Barra feitas={placar.feitas} total={placar.total} rotulo={placar.rotulo} />
+        </div>
+      )}
     </div>
   )
 }

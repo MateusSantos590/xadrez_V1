@@ -13,8 +13,8 @@ function montar(inicio: string, lances: string[]) {
   return jogo
 }
 
-/** Uma partida contra o computador. */
-export function usePartida(humano: Color, nivel: Nivel, inicio = FEN_INICIAL, lancesIniciais: string[] = []) {
+/** Uma partida contra o computador. Com `esperar`, ele não joga ainda (o aluno está escolhendo as peças). */
+export function usePartida(humano: Color, nivel: Nivel, inicio = FEN_INICIAL, lancesIniciais: string[] = [], esperar = false) {
   const [jogo, setJogo] = useState(() => montar(inicio, lancesIniciais))
   // O chess.js altera o próprio objeto; este contador avisa o React que algo mudou.
   const [versao, setVersao] = useState(0)
@@ -41,7 +41,7 @@ export function usePartida(humano: Color, nivel: Nivel, inicio = FEN_INICIAL, la
     setVersao((v) => v + 1)
   }, [])
 
-  const pensando = !visao.fim && visao.vez !== humano
+  const pensando = !esperar && !visao.fim && visao.vez !== humano
   useEffect(() => {
     if (!pensando) return
     let valendo = true

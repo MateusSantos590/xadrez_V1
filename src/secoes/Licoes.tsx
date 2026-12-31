@@ -1,8 +1,8 @@
-import { ArrowRight, Check, CircleCheck } from 'lucide-react'
+import { ArrowRight, Check, CircleCheck, GraduationCap } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Desafio } from '../componentes/Desafio'
 import { Festa } from '../componentes/Festa'
-import { Barra, voltarAoTitulo } from '../componentes/Mesa'
+import { Cabeca, voltarAoTitulo } from '../componentes/Mesa'
 import { PassoCasa, PassoSequencia } from '../componentes/Passos'
 import { Texto } from '../componentes/Texto'
 import { LICOES } from '../dados/licoes'
@@ -81,15 +81,12 @@ export function Licoes() {
   return (
     <section id="licoes" className="faixa" aria-labelledby="t-licoes">
       <div className="miolo">
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
-          <h2 id="t-licoes">Lições guiadas, passo a passo</h2>
-          <div className="w-full max-w-xs">
-            <p className="mb-2 font-medium text-texto">
-              {total} de {LICOES.length} lições concluídas
-            </p>
-            <Barra feitas={total} total={LICOES.length} rotulo="Progresso nas lições" />
-          </div>
-        </div>
+        <Cabeca
+          id="t-licoes"
+          icone={<GraduationCap className="icone text-azul" aria-hidden />}
+          titulo="Lições guiadas, passo a passo"
+          placar={{ feitas: total, total: LICOES.length, texto: 'lições concluídas', rotulo: 'Progresso nas lições' }}
+        />
 
         <div className="com-trilha">
           <ol className="trilha max-[80rem]:mb-8">
@@ -111,10 +108,10 @@ export function Licoes() {
           </ol>
 
           {terminou ? (
-            <div className="relative flex min-h-[24rem] flex-col items-start justify-center rounded-painel bg-certo p-7 text-certo-tinta sm:p-12">
+            <div className="relative flex min-h-[24rem] flex-col items-start justify-center painel p-7 sm:p-12">
               {total === LICOES.length && <Festa />}
-              <CircleCheck aria-hidden className="mb-5 size-14 text-verde-sombra" />
-              <h3 ref={titulo} tabIndex={-1} className="scroll-mt-4 text-[2rem]! text-inherit! outline-none sm:text-[2.6rem]!">
+              <CircleCheck aria-hidden className="mb-5 size-14 text-verde" />
+              <h3 ref={titulo} tabIndex={-1} className="scroll-mt-4 text-[1.6rem]! outline-none sm:text-[2rem]!">
                 Lição {i + 1} concluída: {licao.titulo}
               </h3>
               <p className="mt-4 max-w-[48ch] text-lg">
@@ -124,16 +121,16 @@ export function Licoes() {
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 {i < LICOES.length - 1 ? (
-                  <button type="button" className="botao botao-tinta" onClick={() => ir(i + 1, 0)}>
+                  <button type="button" className="botao botao-verde" onClick={() => ir(i + 1, 0)}>
                     Ir para a lição {i + 2}
                     <ArrowRight aria-hidden />
                   </button>
                 ) : (
-                  <a href="#jogar" className="botao botao-tinta">
+                  <a href="#jogar" className="botao botao-verde">
                     Jogar uma partida
                   </a>
                 )}
-                <a href="#exercicios" className="botao bg-black/8! text-inherit! hover:bg-black/15!">
+                <a href="#exercicios" className="botao">
                   Treinar com exercícios
                 </a>
               </div>

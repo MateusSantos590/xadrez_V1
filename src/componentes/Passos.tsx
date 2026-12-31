@@ -112,7 +112,7 @@ export function PassoSequencia({ passo, topo, acoes, onFeito }: Props<'sequencia
               <li key={i}>
                 <button
                   type="button"
-                  className="min-h-11 rounded-item bg-(--sutil) px-3 font-medium text-texto tabular-nums hover:bg-(--sutil-forte) aria-[current]:bg-amarelo aria-[current]:text-tinta"
+                  className="min-h-11 rounded-item bg-(--sutil) px-3 font-medium text-texto tabular-nums hover:bg-(--sutil-forte) aria-[current]:bg-creme-claro aria-[current]:text-tinta"
                   aria-current={i === n - 1 ? 'step' : undefined}
                   onClick={() => ir(i + 1)}
                 >

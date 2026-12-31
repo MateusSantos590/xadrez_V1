@@ -3,7 +3,7 @@ import { PASSEIO } from '../src/dados/passeio'
 import { validarPartida } from '../src/estado/partida'
 import { interpretar, proximaAtividade, proximaRevisao, resumo } from '../src/estado/progresso'
 import { emPerigo, explicarMomento, porQueEBom, porQueEIlegal, porQueNaoEMate } from '../src/xadrez/explicar'
-import { escolherLance, melhorLance } from '../src/xadrez/motor'
+import { escolherLance, melhorLance, vantagem } from '../src/xadrez/motor'
 import { atender } from '../src/xadrez/pedidos'
 import { FEN_INICIAL, criarJogo, descreverLance, placar, sanPt, verificarFim } from '../src/xadrez/regras'
 
@@ -66,6 +66,23 @@ describe('computador', () => {
     expect(porQueEBom(solta, criarJogo(solta.fen()).move('exd5'))).toBe(
       'Captura o cavalo, que estava sem proteção. São 3 pontos de graça.',
     )
+  })
+})
+
+describe('barra de vantagem', () => {
+  const nota = (fen: string) => vantagem(criarJogo(fen))
+  it('começa no meio e segue quem está melhor, não quem tem a vez', () => {
+    expect(nota(FEN_INICIAL)).toBe(0)
+    for (const vez of ['w', 'b']) expect(nota(`4k3/8/8/8/8/8/8/Q3K3 ${vez} - - 0 1`)).toBeGreaterThan(600)
+    expect(nota('q3k3/8/8/8/8/8/8/4K3 w - - 0 1')).toBeLessThan(-600)
+  })
+  it('percebe a dama que acabou de ficar solta', () => {
+    // As brancas têm a dama a mais, mas ela está ao alcance da torre preta.
+    expect(nota('3rk3/8/8/8/3Q4/8/8/4K3 b - - 0 1')).toBeLessThan(0)
+  })
+  it('vai até o fim no mate e fica no meio no empate', () => {
+    expect(nota('4k3/4Q3/4K3/8/8/8/8/8 b - - 0 1')).toBeGreaterThan(50_000)
+    expect(nota('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1')).toBe(0)
   })
 })
 

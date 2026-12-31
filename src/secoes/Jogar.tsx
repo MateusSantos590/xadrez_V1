@@ -1,7 +1,11 @@
 import {
   ArrowLeft,
   ArrowRight,
-  Bot,
+  ChessPawn,
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
   FlipVertical2,
   Lightbulb,
   ListChecks,
@@ -9,23 +13,24 @@ import {
   Plus,
   RotateCcw,
   Undo2,
-  User,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Festa } from '../componentes/Festa'
-import { Balao } from '../componentes/Mesa'
+import { Balao, Cabeca } from '../componentes/Mesa'
 import { Peca } from '../componentes/Peca'
-import { Tabuleiro, type Seta } from '../componentes/Tabuleiro'
+import { Retrato, type Personagem } from '../componentes/Retrato'
+import { Tabuleiro, type Selo, type Seta } from '../componentes/Tabuleiro'
 import { Termo } from '../componentes/Texto'
 import { lerPartida, salvarPartida, usePartida } from '../estado/partida'
 import { tocar } from '../estado/som'
-import type { Momento, Nivel } from '../xadrez/motor'
+import { vantagem, type Momento, type Nivel } from '../xadrez/motor'
 import { explicarMomento, porQueEBom, porQueEIlegal } from '../xadrez/explicar'
 import { pensar } from '../xadrez/pensador'
 import {
   FEN_INICIAL,
   PECAS,
+  casaDoRei,
   criarJogo,
   descreverLance,
   placar,
@@ -34,12 +39,17 @@ import {
   type Color,
   type Fim,
   type Move,
+  type Square,
 } from '../xadrez/regras'
 
-const NIVEIS: { id: Nivel; nome: string; texto: string }[] = [
-  { id: 'facil', nome: 'Fácil', texto: 'Joga como um iniciante: acerta bastante, mas se distrai.' },
-  { id: 'medio', nome: 'Médio', texto: 'Captura o que você deixar solto e cuida do próprio rei.' },
-]
+const NIVEIS: Record<Nivel, { nome: string; nivel: string; texto: string }> = {
+  facil: { nome: 'Peãozinho', nivel: 'Fácil', texto: 'Acerta bastante, mas se distrai como um iniciante.' },
+  medio: { nome: 'Dona Torre', nivel: 'Médio', texto: 'Captura o que você deixar solto e cuida do próprio rei.' },
+}
+const CORES: Record<Color, string> = { w: 'Brancas', b: 'Pretas' }
+
+/** Quanto um lance ruim custou, em centésimos de peão, para virar "??" em vez de "?". */
+const GRAVE = 300
 
 type Dica = { seta: Seta; texto: string } | 'pensando' | null
 /** Um número (0 a 1) enquanto o computador relê a partida; depois, os lances para rever. */
@@ -79,28 +89,53 @@ function textoDoFim(fim: Fim, humano: Color, historico: Move[]): { titulo: strin
   return { titulo: 'Empate!', resumo: `${motivo} ${conta}` }
 }
 
-function Lado({ eu, capturas, cor, vantagem }: { eu: boolean; capturas: Move['piece'][]; cor: Color; vantagem: number }) {
+function Lado({ quem, capturas, cor, saldo }: { quem: Personagem; capturas: Move['piece'][]; cor: Color; saldo: number }) {
   return (
-    <div className="flex min-h-14 flex-wrap items-center gap-x-3 py-1.5 max-sm:px-4">
-      <span className={`grid size-9 place-items-center rounded-lg ${eu ? 'bg-casa text-verde-tinta' : 'bg-painel text-texto'}`}>
-        {eu ? <User aria-hidden className="size-5" /> : <Bot aria-hidden className="size-5" />}
-      </span>
-      <span className="font-titulo text-lg font-semibold text-texto">{eu ? 'Você' : 'Computador'}</span>
-      <span className={`flex flex-wrap items-center rounded-lg text-[1.45rem] ${capturas.length ? 'bg-casa px-1.5 py-0.5' : ''}`}>
-        <span className="sr-only">
-          {capturas.length ? `Capturou: ${capturas.map((t) => PECAS[t].nome).join(', ')}.` : 'Nenhuma captura ainda.'}
-        </span>
-        {capturas.map((t, i) => (
-          <span key={i} className={capturas[i - 1] === t ? '-ml-2.5' : ''}>
-            <Peca tipo={t} cor={cor} />
+    <div className="flex min-h-14 items-center gap-3 py-2 max-sm:px-3">
+      <Retrato quem={quem} className="size-10" />
+      <div className="min-w-0">
+        <p className="leading-tight text-texto">
+          <span className="font-titulo font-bold">{quem === 'facil' || quem === 'medio' ? NIVEIS[quem].nome : 'Você'}</span>
+          {(quem === 'facil' || quem === 'medio') && (
+            <span className="ml-2 text-base text-texto-fraco">nível {NIVEIS[quem].nivel.toLowerCase()}</span>
+          )}
+        </p>
+        <p className={`capturas flex items-center text-[1.3rem] ${capturas.length || saldo > 0 ? 'mt-1' : ''}`}>
+          <span className="sr-only">
+            {capturas.length ? `Capturou: ${capturas.map((t) => PECAS[t].nome).join(', ')}.` : 'Nenhuma captura ainda.'}
           </span>
-        ))}
-      </span>
-      {vantagem > 0 && (
-        <span className="font-titulo text-lg font-bold text-texto" title={`${pontos(vantagem)} de vantagem`}>
-          +{vantagem}
-        </span>
-      )}
+          {capturas.map((t, i) => (
+            <span key={i} className={capturas[i - 1] === t ? '-ml-2.5' : ''}>
+              <Peca tipo={t} cor={cor} />
+            </span>
+          ))}
+          {saldo > 0 && (
+            <span className="ml-1.5 text-base font-semibold text-texto-suave" title={`${pontos(saldo)} de vantagem`}>
+              +{saldo}
+            </span>
+          )}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/** Barra ao lado do tabuleiro: a parte clara cresce quando as brancas estão melhor. */
+function Vantagem({ fen, virado }: { fen: string; virado: boolean }) {
+  const nota = useMemo(() => vantagem(criarJogo(fen)), [fen])
+  // A curva faz os primeiros peões pesarem mais que os últimos: +10 e +15 são a mesma vitória.
+  const parte = Math.abs(nota) > 50_000 ? +(nota > 0) : Math.min(0.96, Math.max(0.04, 1 / (1 + Math.exp(-nota / 250))))
+  const texto = Math.abs(nota) < 80 ? 'partida equilibrada' : `as ${nota > 0 ? 'brancas' : 'pretas'} estão melhor`
+  return (
+    <div
+      className="vantagem"
+      role="img"
+      aria-label={`Barra de vantagem: ${texto}`}
+      title={`Barra de vantagem: ${texto}`}
+      data-virada={virado || undefined}
+      style={{ '--parte': parte } as CSSProperties}
+    >
+      <div />
     </div>
   )
 }
@@ -110,13 +145,19 @@ export function Jogar() {
   const [retomada, setRetomada] = useState(!!salva)
   const [humano, setHumano] = useState<Color>(salva?.humano ?? 'w')
   const [nivel, setNivel] = useState<Nivel>(salva?.nivel ?? 'facil')
+  const [aba, setAba] = useState<'nova' | 'partida'>(salva ? 'partida' : 'nova')
+  /** O que está marcado na aba "Nova partida". Só vale quando a partida começa. */
+  const [escolha, setEscolha] = useState<{ cor: Color; nivel: Nivel }>({ cor: humano, nivel })
   const [virado, setVirado] = useState(humano === 'b')
   const [dica, setDica] = useState<Dica>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [fimFechado, setFimFechado] = useState(false)
   const [revisao, setRevisao] = useState<Revisao>(null)
-  const [anterior, setAnterior] = useState<{ humano: Color; lances: string[] } | null>(null)
-  const p = usePartida(humano, nivel, FEN_INICIAL, salva?.lances)
+  /** Lance antigo que o aluno está olhando (quantos meios-lances já tinham sido jogados). */
+  const [vista, setVista] = useState<number | null>(null)
+  const [comecou, setComecou] = useState(!!salva)
+  const p = usePartida(humano, nivel, FEN_INICIAL, salva?.lances, aba === 'nova' && !comecou)
+  const total = p.historico.length
 
   useEffect(() => {
     salvarPartida(p.fim || !p.lances.length ? null : { humano, nivel, lances: p.lances })
@@ -132,22 +173,30 @@ export function Jogar() {
     setFimFechado(false)
     setRevisao(null)
     setRetomada(false)
-    setAnterior(null)
+    setVista(null)
   }
-  const abrirPartida = (cor: Color, lances: string[] = []) => {
+  const comecar = ({ cor, nivel }: typeof escolha) => {
     limpar()
+    setComecou(true)
     setHumano(cor)
+    setNivel(nivel)
     setVirado(cor === 'b')
-    p.nova(lances)
+    setAba('partida')
+    if (total) p.nova()
   }
-  const novaPartida = (cor = humano) => {
-    abrirPartida(cor)
-    // Trocar de partida sem querer tem volta.
-    if (!p.fim && p.podeDesfazer) setAnterior({ humano, lances: p.lances })
+  const escolher = (nova: Partial<typeof escolha>) => {
+    const e = { ...escolha, ...nova }
+    setEscolha(e)
+    // Sem partida em andamento, o tabuleiro já se arruma do jeito escolhido.
+    if (comecou) return
+    setHumano(e.cor)
+    setNivel(e.nivel)
+    setVirado(e.cor === 'b')
   }
   const pedirDica = () => {
     const aqui = p.fen
     setAviso(null)
+    setVista(null)
     setDica('pensando')
     void pensar({ tipo: 'dica', inicio: FEN_INICIAL, lances: p.lances }).then((san) => {
       if (posicao.current !== aqui || !san) return
@@ -158,7 +207,9 @@ export function Jogar() {
   }
   const rever = () => {
     const aqui = p.fen
+    setAba('partida')
     setFimFechado(true)
+    setVista(null)
     setRevisao(0)
     void pensar({ tipo: 'rever', humano, inicio: FEN_INICIAL, lances: p.lances }, (parte) => {
       if (posicao.current === aqui) setRevisao((r) => (typeof r === 'number' ? parte : r))
@@ -166,16 +217,14 @@ export function Jogar() {
       if (posicao.current === aqui) setRevisao((r) => (typeof r === 'number' ? { momentos, i: 0 } : r))
     })
   }
-
-  const lista = useRef<HTMLOListElement>(null)
-  useEffect(() => {
-    lista.current?.scrollTo({ top: lista.current.scrollHeight })
-  }, [p.historico.length])
-  useEffect(() => {
-    // Na revisão, a lista acompanha o lance mostrado no tabuleiro.
-    const atual = lista.current?.querySelector<HTMLElement>('[aria-current]')
-    if (atual) lista.current!.scrollTop = atual.offsetTop - lista.current!.clientHeight / 2
-  }, [revisao])
+  /** Mostra a posição depois de `n` meios-lances, sem mexer na partida. */
+  const olhar = (n: number) => {
+    setRevisao(null)
+    setDica(null)
+    setAviso(null)
+    setFimFechado(true)
+    setVista(n === total ? null : n)
+  }
 
   const venceu = p.fim?.tipo === 'mate' && p.fim.vencedor === humano
   useEffect(() => {
@@ -187,22 +236,53 @@ export function Jogar() {
   }, [p.fim])
 
   const momento = revisao && typeof revisao === 'object' ? revisao.momentos[revisao.i] : undefined
-  const errado = momento && p.historico[momento.antes]
+  const n = momento?.antes ?? vista ?? total
+  const seguinte = p.historico[n] as Move | undefined
+  const fen = seguinte?.before ?? p.fen
+  const errado = momento && seguinte
   const licao = momento && errado && explicarMomento(errado.before, momento.jogado, momento.melhor)
+  const anterior = p.historico[n - 1] as Move | undefined
+  const destacado = momento ? n : n - 1
 
-  const { capturas, saldoBrancas } = errado
-    ? placar(p.historico.slice(0, momento.antes), criarJogo(errado.before))
-    : placar(p.historico, p.jogo)
+  const lista = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    // A lista acompanha o lance que está no tabuleiro.
+    const atual = lista.current?.querySelector<HTMLElement>('[aria-current]')
+    if (atual) lista.current!.scrollTop = atual.offsetTop - lista.current!.clientHeight / 2
+  }, [destacado, total])
+
+  const { capturas, saldoBrancas } = placar(p.historico.slice(0, n), criarJogo(fen))
   const computador = humano === 'w' ? 'b' : 'w'
-  const saldo = humano === 'w' ? saldoBrancas : -saldoBrancas
   const lado = (cor: Color) => (
-    <Lado eu={cor === humano} capturas={capturas[cor]} cor={cor === 'w' ? 'b' : 'w'} vantagem={cor === humano ? saldo : -saldo} />
+    <Lado
+      quem={cor === humano ? 'voce' : nivel}
+      capturas={capturas[cor]}
+      cor={cor === 'w' ? 'b' : 'w'}
+      saldo={cor === 'w' ? saldoBrancas : -saldoBrancas}
+    />
   )
   const fim = p.fim && textoDoFim(p.fim, humano, p.historico)
-  const pares = Array.from({ length: Math.ceil(p.historico.length / 2) }, (_, i) => p.historico.slice(2 * i, 2 * i + 2))
+  const pares = Array.from({ length: Math.ceil(total / 2) }, (_, i) => p.historico.slice(2 * i, 2 * i + 2))
   const ultimoLance = p.historico.at(-1)
 
+  const selos: Partial<Record<Square, Selo>> = {}
+  if (errado && licao) {
+    selos[errado.to] = momento.perda >= GRAVE ? 'grave' : 'duvida'
+    selos[licao.melhor.to] = 'melhor'
+  } else if (p.fim?.tipo === 'mate' && n === total) {
+    selos[casaDoRei(p.jogo, p.fim.vencedor)!] = 'vitoria'
+    selos[casaDoRei(p.jogo, p.vez)!] = 'mate'
+  }
+
   const situacao = () => {
+    if (vista !== null)
+      return (
+        <Balao>
+          {n ? `Você está vendo a partida depois do lance ${Math.ceil(n / 2)}.` : 'Você está vendo o começo da partida.'} Para
+          voltar ao lance atual, toque em <ChevronLast aria-hidden className="inline size-5" />
+          <span className="sr-only">Ir para o lance atual</span>.
+        </Balao>
+      )
     if (typeof revisao === 'number') return <Balao>Relendo a partida… {Math.round(revisao * 100)}%</Balao>
     if (revisao && !revisao.momentos.length)
       return <Balao tom="certo">Nenhum lance seu custou caro nesta partida. Se quiser um desafio maior, suba o nível.</Balao>
@@ -234,21 +314,22 @@ export function Jogar() {
     if (dica) return <Balao tom="dica">{dica.texto}</Balao>
     if (aviso) return <Balao tom="dica">{aviso}</Balao>
     if (p.pensando) return <Balao>O computador está pensando…</Balao>
+    if (aba === 'nova')
+      return (
+        <Balao>
+          {total
+            ? 'Sua partida continua na outra aba até você começar uma nova.'
+            : escolha.cor === 'w'
+              ? 'Escolha com quem jogar e toque no botão verde. Se preferir, mova uma peça branca e a partida já começa.'
+              : 'As brancas sempre começam. Toque no botão verde e o computador faz o primeiro lance.'}
+        </Balao>
+      )
     return (
       <Balao>
-        <strong>{anterior ? 'Partida nova.' : retomada ? 'Sua partida continua de onde parou.' : 'Sua vez.'}</strong>{' '}
+        <strong>{retomada ? 'Sua partida continua de onde parou.' : 'Sua vez.'}</strong>{' '}
         {ultimoLance?.color === computador
           ? `O computador jogou: ${descreverLance(ultimoLance)}.`
           : 'Toque em uma peça para ver aonde ela pode ir. Ponto é casa livre. Círculo é peça que você pode capturar, ou seja, tirar do tabuleiro.'}
-        {anterior && (
-          <button
-            type="button"
-            className="block min-h-11 font-semibold underline underline-offset-4"
-            onClick={() => abrirPartida(anterior.humano, anterior.lances)}
-          >
-            Voltar para a anterior
-          </button>
-        )}
       </Balao>
     )
   }
@@ -293,188 +374,268 @@ export function Jogar() {
           )}
         </>
       )}
-      <button type="button" className="botao" onClick={() => setRevisao(null)}>
+      <button type="button" className="botao col-span-2" onClick={() => setRevisao(null)}>
         <X aria-hidden />
-        Fechar
-      </button>
-      <button type="button" className="botao" onClick={() => novaPartida()}>
-        <Plus aria-hidden />
-        Nova partida
+        Fechar revisão
       </button>
     </div>
   )
 
   const comandos = (
-    <div className="grid grid-cols-3 gap-3">
-      {p.fim ? (
-        <button type="button" className="botao botao-verde col-span-3" onClick={rever}>
+    <>
+      {p.fim && (
+        <button type="button" className="botao botao-verde" onClick={rever}>
           <ListChecks aria-hidden />
           Rever meus erros
         </button>
-      ) : (
+      )}
+      <div className="comandos">
+        {p.fim ? (
+          <button type="button" className="botao" onClick={() => comecar({ cor: humano, nivel })}>
+            <RotateCcw aria-hidden />
+            Jogar de novo
+          </button>
+        ) : (
+          <button type="button" className="botao" disabled={p.pensando || dica === 'pensando'} onClick={pedirDica}>
+            <Lightbulb className="icone text-amarelo" aria-hidden />
+            Dica
+          </button>
+        )}
         <button
           type="button"
-          className="botao botao-verde col-span-3"
-          disabled={p.pensando || dica === 'pensando'}
-          onClick={pedirDica}
+          className="botao"
+          disabled={!p.podeDesfazer}
+          onClick={() => {
+            limpar()
+            p.desfazer()
+          }}
         >
-          <Lightbulb aria-hidden />
-          Dica
+          <Undo2 aria-hidden />
+          Desfazer lance
         </button>
-      )}
-      <button
-        type="button"
-        className="botao botao-alto"
-        disabled={!p.podeDesfazer}
-        onClick={() => {
-          limpar()
-          p.desfazer()
-        }}
-      >
-        <Undo2 aria-hidden />
-        Desfazer lance
+        <button type="button" className="botao" onClick={() => setVirado(!virado)}>
+          <FlipVertical2 aria-hidden />
+          Virar tabuleiro
+        </button>
+      </div>
+    </>
+  )
+
+  const abaNova = (
+    <>
+      <Opcoes
+        legenda="Adversário"
+        nome="nivel"
+        valor={escolha.nivel}
+        mudar={(nivel) => escolher({ nivel })}
+        opcoes={(['facil', 'medio'] as const).map((id) => ({
+          id,
+          corpo: (
+            <>
+              <Retrato quem={id} className="mb-1.5 size-18" />
+              <span className="font-titulo font-bold text-texto">{NIVEIS[id].nivel}</span>
+              <span className="text-base font-medium text-texto">{NIVEIS[id].nome}</span>
+              <span className="text-base leading-snug">{NIVEIS[id].texto}</span>
+            </>
+          ),
+        }))}
+      />
+      <Opcoes
+        legenda="Suas peças"
+        nome="cor"
+        valor={escolha.cor}
+        mudar={(cor) => escolher({ cor })}
+        opcoes={(['w', 'b'] as const).map((id) => ({
+          id,
+          corpo: (
+            <span className="flex items-center gap-2 font-titulo font-bold text-texto">
+              <span className="text-[2.4rem]">
+                <Peca tipo="k" cor={id} />
+              </span>
+              {CORES[id]}
+            </span>
+          ),
+        }))}
+      />
+      <button type="button" className="botao botao-verde botao-grande" onClick={() => comecar(escolha)}>
+        Começar partida
       </button>
-      <button type="button" className="botao botao-alto" onClick={() => setVirado(!virado)}>
-        <FlipVertical2 aria-hidden />
-        Virar tabuleiro
-      </button>
-      <button type="button" className="botao botao-alto" onClick={() => novaPartida()}>
-        <Plus aria-hidden />
-        Nova partida
-      </button>
-    </div>
+      <p className="text-base">A barra junto do tabuleiro mostra quem está melhor: quanto mais clara, melhor para as brancas.</p>
+    </>
+  )
+
+  const abaPartida = (
+    <>
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
+        {pares.length === 0 ? (
+          <p>
+            Cada lance aparece aqui em <Termo k="notacao">notação</Termo>, o jeito curto de escrever: “Cf3” quer dizer cavalo para
+            f3.
+          </p>
+        ) : (
+          <>
+            <ol ref={lista} tabIndex={0} aria-label="Lances da partida" className="lances">
+              {pares.map((par, i) => (
+                <li key={i}>
+                  <span className="text-texto-fraco">{i + 1}.</span>
+                  {par.map((l, k) => {
+                    const meio = 2 * i + k
+                    const falha = typeof revisao === 'object' && revisao?.momentos.find((m) => m.antes === meio)
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        aria-current={meio === destacado ? 'true' : undefined}
+                        title={descreverLance(l)}
+                        onClick={() => olhar(meio + 1)}
+                      >
+                        <span>{sanPt(l.san)}</span>
+                        {falha && <span className="nota">{falha.perda >= GRAVE ? '??' : '?'}</span>}
+                      </button>
+                    )
+                  })}
+                </li>
+              ))}
+            </ol>
+            <div className="navegar">
+              {(
+                [
+                  ['Ir para o começo', <ChevronFirst aria-hidden />, 0],
+                  ['Lance anterior', <ChevronLeft aria-hidden />, n - 1],
+                  ['Próximo lance', <ChevronRight aria-hidden />, n + 1],
+                  ['Ir para o lance atual', <ChevronLast aria-hidden />, total],
+                ] as [string, ReactNode, number][]
+              ).map(([nome, desenho, para]) => (
+                <button
+                  key={nome}
+                  type="button"
+                  className="botao"
+                  aria-label={nome}
+                  title={nome}
+                  disabled={para < 0 || para > total || para === n}
+                  onClick={() => olhar(para)}
+                >
+                  {desenho}
+                </button>
+              ))}
+            </div>
+            <p className="text-base leading-normal">
+              R é rei, D é dama, T é torre, B é bispo e C é cavalo. Sem letra é peão. x é captura, + é <Termo k="xeque" />, # é
+              xeque-mate e O-O é <Termo k="roque" />.
+            </p>
+          </>
+        )}
+      </div>
+      {comandosDaRevisao || comandos}
+    </>
   )
 
   return (
-    <section id="jogar" className="faixa faixa-escura" aria-labelledby="t-jogar">
+    <section id="jogar" className="faixa" aria-labelledby="t-jogar">
       <div className="miolo">
-        <h2 id="t-jogar">Jogue contra o computador</h2>
-        <p className="chamada mb-6">
+        <Cabeca id="t-jogar" icone={<ChessPawn className="icone text-verde" aria-hidden />} titulo="Jogue contra o computador">
           O objetivo é dar <Termo k="xeque-mate" />: atacar o rei adversário de um jeito que ele não consiga escapar. Se travar,
           peça uma dica. Se errar, desfaça o lance (a sua jogada).
-        </p>
+        </Cabeca>
         <div className="mesa">
           <div className="tab ponta-a-ponta">
             {lado(virado ? 'w' : 'b')}
-            <div className="relative">
-              <Tabuleiro
-                fen={errado ? errado.before : p.fen}
-                rotulo={`Partida contra o computador. Você joga com as ${humano === 'w' ? 'brancas' : 'pretas'}.`}
-                jogaCom={p.fim || p.pensando || revisao !== null ? null : humano}
-                virado={virado}
-                ultimo={errado ? null : p.ultimo}
-                setas={
-                  errado && licao
-                    ? [
-                        { de: errado.from, para: errado.to, tom: 'ruim' },
-                        { de: licao.melhor.from, para: licao.melhor.to, tom: 'boa' },
-                      ]
-                    : dica && dica !== 'pensando'
-                      ? [dica.seta]
-                      : []
-                }
-                onLance={(l) => {
-                  limpar()
-                  p.jogar(l)
-                }}
-                onSelecao={(c) => c && setAviso(null)}
-                onIlegal={(de, para) => setAviso(porQueEIlegal(p.fen, de, para))}
-              />
-              {fim && !fimFechado && (
-                <div className="absolute inset-0 z-10 grid place-items-center rounded-[0.6rem] bg-black/50 p-4">
-                  {venceu && <Festa />}
-                  <div
-                    ref={cartaoFim}
-                    tabIndex={-1}
-                    role="dialog"
-                    aria-labelledby="t-fim"
-                    className="fim relative z-12 w-full max-w-md rounded-painel bg-creme-claro p-5 text-center text-tinta shadow-2xl outline-none max-[24rem]:p-3 sm:p-8"
-                  >
-                    <p id="t-fim" className="font-titulo text-2xl leading-tight font-extrabold text-balance sm:text-[2.1rem]">
-                      {fim.titulo}
-                    </p>
-                    <p className="mt-3 max-sm:text-base max-sm:leading-snug max-[24rem]:mt-1.5">{fim.resumo}</p>
-                    <div className="mt-5 flex flex-wrap justify-center gap-3 max-[24rem]:mt-3 max-[24rem]:gap-2">
-                      <button type="button" className="botao botao-verde" onClick={() => novaPartida()}>
-                        <RotateCcw aria-hidden />
-                        Jogar de novo
-                      </button>
-                      <button type="button" className="botao botao-tinta" onClick={rever}>
-                        Rever meus erros
-                      </button>
-                      <button
-                        type="button"
-                        className="botao bg-transparent! text-tinta! underline underline-offset-4 max-sm:min-h-11"
-                        onClick={() => setFimFechado(true)}
+            <div className="com-vantagem">
+              <Vantagem fen={fen} virado={virado} />
+              <div className="relative min-w-0">
+                <Tabuleiro
+                  fen={fen}
+                  rotulo={`Partida contra o computador. Você joga com as ${CORES[humano].toLowerCase()}.`}
+                  jogaCom={p.fim || p.pensando || seguinte || typeof revisao === 'number' ? null : humano}
+                  virado={virado}
+                  ultimo={!momento && anterior ? { de: anterior.from, para: anterior.to } : null}
+                  selos={selos}
+                  setas={
+                    errado && licao
+                      ? [
+                          { de: errado.from, para: errado.to, tom: 'ruim' },
+                          { de: licao.melhor.from, para: licao.melhor.to, tom: 'boa' },
+                        ]
+                      : dica && dica !== 'pensando'
+                        ? [dica.seta]
+                        : []
+                  }
+                  onLance={(l) => {
+                    limpar()
+                    setComecou(true)
+                    setAba('partida')
+                    p.jogar(l)
+                  }}
+                  onSelecao={(c) => c && setAviso(null)}
+                  onIlegal={(de, para) => setAviso(porQueEIlegal(p.fen, de, para))}
+                />
+                {fim && !fimFechado && (
+                  <div className="absolute inset-0 z-10 grid place-items-center rounded-[0.3rem] bg-black/45 p-3">
+                    {venceu && <Festa />}
+                    <div
+                      ref={cartaoFim}
+                      tabIndex={-1}
+                      role="dialog"
+                      aria-labelledby="t-fim"
+                      className="fim painel relative z-12 w-full max-w-sm p-5 text-center shadow-2xl outline-none max-[24rem]:p-3 sm:p-6"
+                    >
+                      <p
+                        id="t-fim"
+                        className="font-titulo text-xl leading-tight font-extrabold text-balance text-texto sm:text-2xl"
                       >
-                        Ver tabuleiro
-                      </button>
+                        {fim.titulo}
+                      </p>
+                      <div className="mt-4 flex items-center justify-center gap-4 max-[30rem]:hidden" aria-hidden="true">
+                        {(['voce', nivel] as const).map((quem) => (
+                          <Retrato
+                            key={quem}
+                            quem={quem}
+                            className={`size-16 ${p.fim?.tipo === 'mate' && (quem === 'voce') === venceu ? 'outline-4 outline-verde' : ''}`}
+                          />
+                        ))}
+                      </div>
+                      <p className="mt-3 text-base leading-snug max-[24rem]:mt-1.5">{fim.resumo}</p>
+                      <div className="mt-4 grid grid-cols-2 gap-2.5 max-[24rem]:mt-2.5 max-[24rem]:gap-2">
+                        <button type="button" className="botao botao-verde col-span-2" onClick={rever}>
+                          <ListChecks aria-hidden />
+                          Rever meus erros
+                        </button>
+                        <button type="button" className="botao px-2!" onClick={() => comecar({ cor: humano, nivel })}>
+                          Jogar de novo
+                        </button>
+                        <button type="button" className="botao px-2!" onClick={() => setFimFechado(true)}>
+                          Ver tabuleiro
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
             {lado(virado ? 'b' : 'w')}
           </div>
 
           <div className="base jogo">
-            {situacao()}
-            {comandosDaRevisao || comandos}
-
-            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2 min-[56rem]:max-[72rem]:grid-cols-1">
-              <Escolha legenda="Nível do computador" nome="nivel" valor={nivel} opcoes={NIVEIS} mudar={setNivel} />
-              <Escolha
-                legenda="Suas peças"
-                nome="cor"
-                valor={humano}
-                opcoes={[
-                  { id: 'w', nome: 'Brancas' },
-                  { id: 'b', nome: 'Pretas' },
-                ]}
-                mudar={(c) => novaPartida(c)}
-              />
-              <p className="-mt-1 text-base sm:col-span-full">
-                {NIVEIS.find((n) => n.id === nivel)!.texto} Trocar a cor das peças começa outra partida.
-              </p>
+            <div className="abas">
+              <button type="button" aria-pressed={aba === 'partida'} onClick={() => setAba('partida')} disabled={!comecou}>
+                <ChessPawn className="icone" aria-hidden />
+                Partida
+              </button>
+              <button
+                type="button"
+                aria-pressed={aba === 'nova'}
+                onClick={() => {
+                  setEscolha({ cor: humano, nivel })
+                  setAba('nova')
+                }}
+              >
+                <Plus aria-hidden />
+                Nova partida
+              </button>
             </div>
-
-            <div className="flex min-h-0 flex-1 flex-col">
-              <h3 className="text-xl!">Lances da partida</h3>
-              {pares.length === 0 ? (
-                <p className="mt-2">
-                  Cada lance aparece aqui em <Termo k="notacao">notação</Termo>, o jeito curto de escrever: “Cf3” quer dizer
-                  cavalo para f3.
-                </p>
-              ) : (
-                <>
-                  <ol
-                    ref={lista}
-                    tabIndex={0}
-                    aria-label="Lances"
-                    className="relative mt-3 h-40 overflow-y-auto rounded-item bg-(--dentro) p-2 tabular-nums min-[56rem]:h-auto min-[56rem]:min-h-28 min-[56rem]:flex-[1_1_0]"
-                  >
-                    {pares.map((par, i) => (
-                      <li key={i} className="grid grid-cols-[2.75rem_1fr_1fr] rounded-md px-2 py-1 odd:bg-white/5">
-                        <span className="text-texto-suave/75">{i + 1}.</span>
-                        {par.map((l) => (
-                          <span
-                            key={l.color}
-                            aria-current={l === (errado ?? ultimoLance) ? 'true' : undefined}
-                            className="justify-self-start rounded px-1.5 font-medium text-texto aria-[current]:bg-amarelo aria-[current]:text-tinta"
-                            title={descreverLance(l)}
-                          >
-                            {sanPt(l.san)}
-                          </span>
-                        ))}
-                      </li>
-                    ))}
-                  </ol>
-                  <p className="mt-3 text-base leading-normal">
-                    R é rei, D é dama, T é torre, B é bispo e C é cavalo. Sem letra é peão. x é captura, + é <Termo k="xeque" />,
-                    # é xeque-mate e O-O é <Termo k="roque" />.
-                  </p>
-                </>
-              )}
+            <div className="corpo">
+              {situacao()}
+              {aba === 'nova' ? abaNova : abaPartida}
             </div>
           </div>
         </div>
@@ -483,7 +644,8 @@ export function Jogar() {
   )
 }
 
-function Escolha<T extends string>({
+/** Grupo de rádios em forma de cartão. */
+function Opcoes<T extends string>({
   legenda,
   nome,
   valor,
@@ -493,18 +655,15 @@ function Escolha<T extends string>({
   legenda: string
   nome: string
   valor: T
-  opcoes: { id: T; nome: string }[]
+  opcoes: { id: T; corpo: ReactNode }[]
   mudar: (v: T) => void
 }) {
   return (
     <fieldset>
-      <legend className="mb-2 font-medium text-texto">{legenda}</legend>
-      <div className="grid grid-cols-2 gap-1 rounded-item bg-(--dentro) p-1">
+      <legend className="mb-2 font-semibold text-texto">{legenda}</legend>
+      <div className="grid grid-cols-2 gap-2.5">
         {opcoes.map((o) => (
-          <label
-            key={o.id}
-            className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg font-titulo font-semibold text-texto-suave has-checked:bg-creme has-checked:text-tinta has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-amarelo"
-          >
+          <label key={o.id} className="escolha">
             <input
               type="radio"
               id={`${nome}-${o.id}`}
@@ -513,7 +672,7 @@ function Escolha<T extends string>({
               checked={valor === o.id}
               onChange={() => mudar(o.id)}
             />
-            {o.nome}
+            {o.corpo}
           </label>
         ))}
       </div>

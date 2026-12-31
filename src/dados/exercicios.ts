@@ -2,14 +2,14 @@ import type { Desafio } from './tipos'
 
 export type Exercicio = Desafio & { titulo: string }
 
-const MATE = 'É a sua vez, com as brancas. Dê [[xeque-mate]] em 1 lance.'
+const MATE = 'Dê [[xeque-mate]] em 1 lance.'
 
 export const EXERCICIOS: Exercicio[] = [
   {
     id: 'peao-captura',
     titulo: 'Peça solta',
     fen: '4k3/ppp2ppp/8/3n4/4P3/8/PPP2PPP/4K3 w - - 0 1',
-    instrucao: 'É a sua vez, com as brancas. O cavalo preto está sem proteção. Capture-o com um peão.',
+    instrucao: 'O cavalo preto está sem proteção. Capture-o com um peão.',
     objetivo: 'lance',
     solucao: ['e4d5'],
     acerto: 'O peão capturou o cavalo na diagonal. Você ganhou 3 pontos sem perder nada.',

@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Check, Crown, Star, X } from 'lucide-react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   CASAS,
   COLUNAS,
@@ -19,6 +20,9 @@ export type Marca = 'dica' | 'alvo' | 'certo' | 'erro' | 'foco'
 /** 'ruim' e 'boa' servem à revisão da partida: o lance jogado e o que era melhor. */
 export type Seta = { de: Square; para: Square; tom?: 'ruim' | 'boa' }
 
+/** Carimbo no canto de uma casa: o que achar do lance que terminou ali. */
+export type Selo = 'certo' | 'erro' | 'melhor' | 'duvida' | 'grave' | 'mate' | 'vitoria'
+
 type Props = {
   fen: string
   rotulo: string
@@ -29,6 +33,7 @@ type Props = {
   virado?: boolean
   marcas?: Partial<Record<Square, Marca>>
   setas?: Seta[]
+  selos?: Partial<Record<Square, Selo>>
   ultimo?: Seta | null
   selecaoInicial?: Square | null
   onLance?: (lance: Move) => void
@@ -38,6 +43,15 @@ type Props = {
   onSelecao?: (casa: Square | null) => void
 }
 
+const DESENHO_SELO: Record<Selo, ReactNode> = {
+  certo: <Check />,
+  erro: <X />,
+  melhor: <Star fill="currentColor" />,
+  duvida: '?',
+  grave: '??',
+  mate: '#',
+  vitoria: <Crown fill="currentColor" />,
+}
 const NUMEROS = [0, 1, 2, 3, 4, 5, 6, 7]
 const PROMOCOES: PieceSymbol[] = ['q', 'r', 'b', 'n']
 const posicao = (casa: Square, virado: boolean) => {
@@ -59,6 +73,7 @@ export function Tabuleiro({
   virado = false,
   marcas = {},
   setas = [],
+  selos = {},
   ultimo,
   selecaoInicial = null,
   onLance,
@@ -234,6 +249,8 @@ export function Tabuleiro({
         const p = pecas.get(casa)
         const alvo = alvos.get(casa)
         const nome = p ? `${nomeCompleto(p.type, p.color)} em ${casa}` : `Casa ${casa}, vazia`
+        const marca = marcas[casa]
+        const selo = selos[casa] ?? (marca === 'certo' || marca === 'erro' ? marca : undefined)
         const estado = alvo ? (alvo.captured ? ', pode capturar' : ', pode mover para cá') : ''
         return (
           <button
@@ -248,7 +265,7 @@ export function Tabuleiro({
             data-minha={ehMinha(casa) || undefined}
             data-selecionada={selecao === casa || undefined}
             data-ultimo={ultimo?.de === casa || ultimo?.para === casa || undefined}
-            data-marca={marcas[casa]}
+            data-marca={marca}
             data-xeque={xeque === casa || undefined}
             data-alvo={alvo ? (alvo.captured ? 'captura' : 'mover') : undefined}
             tabIndex={foco === casa ? 0 : -1}
@@ -271,6 +288,11 @@ export function Tabuleiro({
             onPointerCancel={soltar}
           >
             {p && <Peca tipo={p.type} cor={p.color} />}
+            {selo && (
+              <span className="selo" data-tipo={selo} aria-hidden="true">
+                {DESENHO_SELO[selo]}
+              </span>
+            )}
           </button>
         )
       })}

@@ -4,15 +4,6 @@ import { Peca } from './Peca'
 
 const PONTOS = PASSEIO.map((i) => [i % 8, i >> 3] as const)
 
-/** A linha inteira do passeio, usada como desenho de fundo. */
-export function LinhaDoPasseio({ className }: { className?: string }) {
-  return (
-    <svg viewBox="-0.2 -0.2 7.4 7.4" className={`linha-passeio ${className ?? ''}`} aria-hidden="true">
-      <path pathLength={1} d={`M${PONTOS.map((p) => p.join(' ')).join('L')}Z`} />
-    </svg>
-  )
-}
-
 /** Quanto creme entra na cor de cada salto: verde no começo, creme no meio e verde de novo no fim. */
 const tom = (i: number) => ({ '--t': `${Math.round(50 - 50 * Math.cos((2 * Math.PI * i) / 64))}%` }) as CSSProperties
 
@@ -64,7 +55,7 @@ export function Passeio({ parte }: { parte: number }) {
 /** Marca do site: um salto de cavalo, o L que parte do ponto amarelo. */
 export function Marca() {
   return (
-    <svg viewBox="0 0 40 40" className="size-10" aria-hidden="true">
+    <svg viewBox="0 0 40 40" className="size-9 flex-none" aria-hidden="true">
       <rect width="40" height="40" rx="9" className="fill-casa" />
       <path
         d="M13 30V12h14"

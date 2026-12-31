@@ -1,6 +1,6 @@
-import { ArrowRight, RotateCcw } from 'lucide-react'
+import { GraduationCap, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
-import { LinhaDoPasseio } from '../componentes/Passeio'
+import { Retrato } from '../componentes/Retrato'
 import { Tabuleiro } from '../componentes/Tabuleiro'
 import { PECAS_LICOES } from '../dados/pecas'
 import { usePartida } from '../estado/partida'
@@ -28,35 +28,37 @@ export function Hero() {
   else if (peca) legenda = PECAS_LICOES.find((l) => l.peca === peca.type)!.frase
 
   return (
-    <section id="inicio" className="faixa overflow-clip" style={{ paddingTop: 'clamp(2rem, 4.5vw, 4rem)' }}>
-      <LinhaDoPasseio className="top-[-12%] left-[-14%] w-[max(46rem,72vw)]" />
-      <div className="miolo grid items-center gap-x-14 gap-y-9 min-[56rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
-        <div>
+    <section id="inicio" className="faixa">
+      <div className="miolo grid items-center gap-x-[clamp(2rem,4vw,4.5rem)] gap-y-7 min-[56rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="min-[56rem]:order-last min-[56rem]:text-center">
           <h1>Aprenda xadrez jogando, do zero.</h1>
-          <p className="mt-6 max-w-[36ch] text-xl sm:text-[1.375rem] sm:leading-snug">
+          <p className="mt-4 text-lg min-[56rem]:mx-auto min-[56rem]:max-w-[34ch] sm:text-xl sm:leading-snug">
             Você aprende uma regra por vez e já treina no tabuleiro, sem cadastro e sem pressa.
           </p>
-          <div className="mt-9 flex flex-wrap gap-4">
-            <a
-              href={`#${feitas > 0 && proxima ? proxima.secao : 'pecas'}`}
-              className="botao botao-verde botao-grande max-sm:w-full"
-            >
-              {!feitas ? 'Começar a aprender' : proxima ? 'Continuar de onde parei' : 'Rever as peças'}
-              <ArrowRight aria-hidden />
+          <div className="mt-7 grid gap-4">
+            <a href={`#${feitas > 0 && proxima ? proxima.secao : 'pecas'}`} className="botao botao-verde botao-heroi">
+              <GraduationCap aria-hidden />
+              <span>
+                {!feitas ? 'Começar a aprender' : proxima ? 'Continuar de onde parei' : 'Rever as peças'}
+                <small>
+                  {!feitas
+                    ? 'Primeiro as peças, depois as regras'
+                    : proxima
+                      ? `${feitas} de ${total} feitas. A próxima é “${proxima.nome}”`
+                      : `Você já fez todas as ${total} atividades`}
+                </small>
+              </span>
             </a>
-            <a href="#jogar" className="botao botao-grande max-sm:w-full">
-              Jogar contra o computador
+            <a href="#jogar" className="botao botao-heroi">
+              <Retrato quem="facil" />
+              <span>
+                Jogar contra o computador
+                <small>Nível fácil ou médio, com dicas</small>
+              </span>
             </a>
           </div>
-          {feitas > 0 && (
-            <p className="mt-6">
-              {proxima
-                ? `Você já fez ${feitas} de ${total} atividades. A próxima é “${proxima.nome}”.`
-                : `Você já fez todas as ${total} atividades.`}
-            </p>
-          )}
         </div>
-        <div className="ponta-a-ponta min-[56rem]:max-w-[min(100svh-12rem,40rem)]!">
+        <div className="ponta-a-ponta min-[56rem]:max-w-[min(100svh-10rem,44rem)]!">
           <Tabuleiro
             fen={p.fen}
             rotulo="Tabuleiro de teste. Você joga com as brancas."
@@ -74,8 +76,8 @@ export function Hero() {
             }}
             onIlegal={(de, para) => setAviso(porQueEIlegal(p.fen, de, para))}
           />
-          <div className="mt-4 flex min-h-14 items-center gap-3 max-sm:px-4">
-            <p role="status" className="flex-1 font-titulo text-xl leading-snug font-medium text-texto">
+          <div className="mt-3 flex min-h-12 items-center gap-3 max-sm:px-4">
+            <p role="status" className="flex-1 text-lg leading-snug font-medium text-texto">
               {legenda}
             </p>
             {p.historico.length > 0 && (

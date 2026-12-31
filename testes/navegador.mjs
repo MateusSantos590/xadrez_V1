@@ -47,6 +47,7 @@ async function abrir({ semente, salvo, silencioso, ...opcoes } = {}) {
     }, semente)
   if (salvo)
     await contexto.addInitScript((s) => Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))), salvo)
+  contexto.setDefaultTimeout(12_000)
   const p = await contexto.newPage()
   p.on('pageerror', (e) => conferir(false, `erro na página: ${e.message}`))
   p.on('console', (m) => m.type() === 'error' && !silencioso && conferir(false, `console: ${m.text()}`))
@@ -74,7 +75,7 @@ async function partidaCompleta(semente, querPromover) {
   let promocao = false
   let destaques = true
   let dicaNoXeque = false
-  const lista = () => area.locator('ol[aria-label="Lances"] li span[title]').allTextContents()
+  const lista = () => area.locator('.lances li button').allTextContents()
   for (let n = 0; n < 150 && !espelho.isGameOver(); n++) {
     const lances = espelho.moves({ verbose: true })
     // Quem quer promover adia o mate até o peão chegar ao fim.
@@ -115,11 +116,7 @@ async function partidaCompleta(semente, querPromover) {
     espelho.move(lance)
     if (espelho.isGameOver()) break
     const total = espelho.history().length + 1
-    await p.waitForFunction(
-      (t) => document.querySelectorAll('#jogar ol[aria-label="Lances"] li span[title]').length >= t,
-      total,
-      { timeout: 15000 },
-    )
+    await p.waitForFunction((t) => document.querySelectorAll('#jogar .lances li button').length >= t, total, { timeout: 15000 })
     const texto = (await lista()).at(-1)
     espelho.move(espelho.moves().find((s) => sanPt(s) === texto))
   }
@@ -128,7 +125,7 @@ async function partidaCompleta(semente, querPromover) {
   if (mate) conferir(fim.includes('Você venceu'), 'mensagem de vitória aparece')
   conferir(destaques, 'destaques iguais aos lances legais durante a partida')
   conferir(espelho.isGameOver(), `partida terminou: ${espelho.history().length} meios-lances, “${fim}”`)
-  await area.getByRole('button', { name: 'Jogar de novo' }).click()
+  await area.locator('.fim').getByRole('button', { name: 'Jogar de novo' }).click()
   conferir(
     (await area.locator('[data-casa="e2"]').getAttribute('aria-label')).startsWith('Peão branco'),
     'jogar de novo volta à posição inicial',
@@ -140,13 +137,16 @@ async function partidaCompleta(semente, querPromover) {
 async function controlesDaPartida() {
   const p = await abrir()
   const area = p.locator('#jogar')
+  await area.getByRole('button', { name: 'Começar partida' }).click()
   await area.getByRole('button', { name: 'Dica', exact: true }).click()
   await area.locator('.setas').waitFor()
   conferir((await area.locator('.balao[data-tom="dica"]').textContent()).length > 30, 'dica mostra seta e explicação')
-  await lancar(area, 'e2e4')
+  await casa(area, 'e2').click()
   const t = Date.now()
+  await casa(area, 'e4').click()
   await area.locator('.balao', { hasText: 'O computador jogou' }).waitFor()
-  conferir(Date.now() - t > 400, `computador responde em ritmo humano (${Date.now() - t} ms)`)
+  const espera = Date.now() - t
+  conferir(espera >= 600 && espera < 4000, `computador responde em ritmo humano (${espera} ms)`)
   await area.getByRole('button', { name: 'Desfazer lance' }).click()
   conferir((await casa(area, 'e2').getAttribute('aria-label')) === 'Peão branco em e2', 'desfazer volta o lance dos dois')
   await area.getByRole('button', { name: 'Virar tabuleiro' }).click()
@@ -162,12 +162,29 @@ async function controlesDaPartida() {
   await p.mouse.up()
   conferir((await casa(area, 'd4').getAttribute('aria-label')).startsWith('Peão branco'), 'arrastar e soltar')
 
-  // Lance impossível: explica em vez de só recusar
-  await area.getByRole('button', { name: 'Nova partida' }).click()
-  conferir((await casa(area, 'd4').getAttribute('aria-label')).includes('vazia'), 'nova partida limpa o tabuleiro')
-  await area.getByRole('button', { name: 'Voltar para a anterior' }).click()
-  conferir((await casa(area, 'd4').getAttribute('aria-label')).startsWith('Peão branco'), 'nova partida sem querer tem volta')
+  // Olhar lances antigos não mexe na partida
   await area.locator('.balao', { hasText: 'O computador jogou' }).waitFor()
+  const antes = await area.locator('.lances li button').count()
+  await area.getByRole('button', { name: 'Ir para o começo' }).click()
+  const vazia = (await casa(area, 'd4').getAttribute('aria-label')).includes('vazia')
+  const parado = (await area.locator('[data-minha]').count()) === 0
+  await area.locator('.lances li button').first().click()
+  const primeiro = (await casa(area, 'd4').getAttribute('aria-label')).startsWith('Peão branco')
+  await area.getByRole('button', { name: 'Ir para o lance atual' }).click()
+  conferir(
+    vazia && parado && primeiro && antes === 2 && (await area.locator('[data-minha]').count()) === 16,
+    'dá para rever lances antigos e voltar à partida',
+  )
+
+  // Abrir "Nova partida" não apaga a atual: só o botão verde começa outra
+  await area.getByRole('button', { name: 'Nova partida' }).click()
+  await area.getByText('Dona Torre').click()
+  conferir(
+    (await casa(area, 'd4').getAttribute('aria-label')).startsWith('Peão branco') &&
+      (await area.getByText('nível fácil').isVisible()),
+    'escolher outro adversário não apaga a partida em andamento',
+  )
+  await area.getByRole('button', { name: 'Partida', exact: true }).click()
   await p.reload()
   conferir(
     (await casa(area, 'd4').getAttribute('aria-label')).startsWith('Peão branco') &&
@@ -175,6 +192,13 @@ async function controlesDaPartida() {
     'recarregar retoma a partida',
   )
   await area.getByRole('button', { name: 'Nova partida' }).click()
+  await area.getByText('Dona Torre').click()
+  await area.getByRole('button', { name: 'Começar partida' }).click()
+  conferir(
+    (await casa(area, 'd4').getAttribute('aria-label')).includes('vazia') && (await area.getByText('nível médio').isVisible()),
+    'começar partida limpa o tabuleiro e troca o nível',
+  )
+  // Lance impossível: explica em vez de só recusar
   await lancar(area, 'a1a5')
   conferir((await area.locator('.balao').first().textContent()).includes('linha reta'), 'lance impossível é explicado')
 
@@ -187,7 +211,9 @@ async function controlesDaPartida() {
   conferir((await casa(area, 'e4').getAttribute('aria-label')).startsWith('Peão branco'), 'joga pelo teclado')
 
   // De pretas, o computador começa
-  await area.getByText('Pretas', { exact: true }).click()
+  await area.getByRole('button', { name: 'Nova partida' }).click()
+  await area.locator('.escolha', { hasText: 'Pretas' }).click()
+  await area.getByRole('button', { name: 'Começar partida' }).click()
   await area.locator('.balao', { hasText: 'O computador jogou' }).waitFor()
   conferir((await area.locator('.casa').first().getAttribute('data-casa')) === 'h1', 'jogando de pretas, o computador abre')
 
@@ -208,7 +234,12 @@ async function revisaoDaPartida() {
   await area.locator('.fim').getByRole('button', { name: 'Rever meus erros' }).click()
   const fala = area.getByText('você jogou a3')
   await fala.waitFor()
-  conferir((await area.locator('.setas [data-tom]').count()) === 2, 'revisão mostra o erro e o lance melhor com setas')
+  conferir(
+    (await area.locator('.setas [data-tom]').count()) === 2 &&
+      (await casa(area, 'a3').locator('[data-tipo="grave"]').isVisible()) &&
+      (await casa(area, 'f7').locator('[data-tipo="melhor"]').isVisible()),
+    'revisão mostra o erro e o lance melhor com setas e selos',
+  )
   await area.getByRole('button', { name: 'Jogar a partir daqui' }).click()
   await lancar(area, 'f3f7')
   conferir((await area.locator('.fim p').first().textContent()).includes('Você venceu'), 'dá para voltar ao erro e jogar melhor')
@@ -240,6 +271,7 @@ async function acessibilidade() {
       const p = await abrir({ viewport: { width, height: 844 } })
       await p.locator('#exercicios').getByRole('button', { name: 'Ver dica' }).click()
       await casa(p.locator('#licoes'), 'a1').click()
+      await p.locator('#jogar').getByRole('button', { name: 'Começar partida' }).click()
       await p.locator('#jogar').getByRole('button', { name: 'Dica', exact: true }).click()
       await p.locator('#jogar .setas').waitFor()
       await p.evaluate(regras)
@@ -253,6 +285,18 @@ async function acessibilidade() {
       await p.context().close()
     }),
   )
+}
+
+/** O botão de som guarda a escolha, e o menu marca a seção que está na tela. */
+async function menu() {
+  const p = await abrir()
+  await p.getByRole('button', { name: 'Som ligado' }).click()
+  await p.reload()
+  conferir(await p.getByRole('button', { name: 'Som desligado' }).isVisible(), 'desligar o som fica salvo')
+  await p.locator('.menu a[href="#exercicios"]').click()
+  await p.locator('.menu a[href="#exercicios"][aria-current]').waitFor()
+  conferir((await p.locator('.menu a[aria-current]').count()) === 1, 'menu leva à seção e marca onde você está')
+  await p.context().close()
 }
 
 async function exercicios() {
@@ -402,7 +446,7 @@ async function telas() {
         sobra: document.documentElement.scrollWidth - innerWidth,
         vazando: [...document.querySelectorAll('main *, header *, footer *')].filter((e) => {
           const b = e.getBoundingClientRect()
-          return b.width && !e.closest('.sr-only, .linha-passeio') && (b.right > innerWidth + 1 || b.left < -1)
+          return b.width && !e.closest('.sr-only') && (b.right > innerWidth + 1 || b.left < -1)
         }).length,
         pequenos: [...document.querySelectorAll('button:not(.casa):not(.termo), a')]
           .filter((e) => e.getBoundingClientRect().width && !e.closest('[inert], .sr-only') && !e.classList.contains('sr-only!'))
@@ -427,7 +471,9 @@ try {
     cena(() => partidaCompleta(21, true)),
     cena(() => partidaCompleta(42, true)),
   ]
-  await Promise.all([controlesDaPartida, revisaoDaPartida, seguranca, acessibilidade, exercicios, pecas, licoes, telas].map(cena))
+  await Promise.all(
+    [controlesDaPartida, menu, revisaoDaPartida, seguranca, acessibilidade, exercicios, pecas, licoes, telas].map(cena),
+  )
   const r = await Promise.all(partidas)
   conferir(
     r.some((x) => x.mate),

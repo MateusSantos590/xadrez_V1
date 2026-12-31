@@ -1,7 +1,7 @@
-import { ArrowRight, Check, Layers } from 'lucide-react'
+import { ArrowRight, Check, Layers, Puzzle } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Desafio } from '../componentes/Desafio'
-import { Barra, voltarAoTitulo } from '../componentes/Mesa'
+import { Cabeca, voltarAoTitulo } from '../componentes/Mesa'
 import { EXERCICIOS } from '../dados/exercicios'
 import { REVISAO } from '../dados/revisao'
 import { concluir, registrarRevisao, useProgresso, type Progresso } from '../estado/progresso'
@@ -23,23 +23,17 @@ export function Exercicios() {
   }
 
   return (
-    <section id="exercicios" className="faixa faixa-mata" aria-labelledby="t-exercicios">
+    <section id="exercicios" className="faixa" aria-labelledby="t-exercicios">
       <div className="miolo">
-        <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
-          <div>
-            <h2 id="t-exercicios">Exercícios</h2>
-            <p className="chamada">
-              Posições curtas, com resposta na hora. Se travar, a dica ajuda aos poucos: a peça, a casa e a solução.
-            </p>
-          </div>
-          <div className="w-full max-w-xs">
-            <p className="mb-2 font-medium text-texto">
-              {resolvidos} de {EXERCICIOS.length} resolvidos
-            </p>
-            <Barra feitas={resolvidos} total={EXERCICIOS.length} rotulo="Exercícios resolvidos" />
-          </div>
-        </div>
-        <ol className="mt-9 mb-7 grid grid-cols-4 gap-2 sm:grid-cols-8">
+        <Cabeca
+          id="t-exercicios"
+          icone={<Puzzle className="icone text-laranja" aria-hidden />}
+          titulo="Exercícios"
+          placar={{ feitas: resolvidos, total: EXERCICIOS.length, texto: 'resolvidos', rotulo: 'Exercícios resolvidos' }}
+        >
+          Posições curtas, com resposta na hora. Se travar, a dica ajuda aos poucos: a peça, a casa e a solução.
+        </Cabeca>
+        <ol className="mb-5 grid grid-cols-4 gap-2 sm:grid-cols-8">
           {EXERCICIOS.map((e, n) => {
             const ok = feitos.includes(e.id)
             return (
@@ -118,7 +112,7 @@ function Revisao() {
   }
 
   return (
-    <div id="revisao" className={cartao ? 'mt-16' : 'mt-16 border-t border-white/15 pt-10'}>
+    <div id="revisao" className={cartao ? 'mt-10' : 'painel mt-10 p-5 sm:p-7'}>
       {cartao ? (
         <Desafio
           key={`${cartao.id}-${rodada}`}

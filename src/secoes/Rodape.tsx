@@ -10,15 +10,15 @@ export function Rodape() {
   const proxima = proximaAtividade(progresso)
   const [confirmar, setConfirmar] = useState(false)
   return (
-    <footer className="faixa faixa-escura">
-      <div className="miolo grid items-center gap-x-16 gap-y-10 min-[56rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <footer className="faixa">
+      <div className="miolo painel grid items-center gap-x-12 gap-y-8 p-5 sm:p-8 min-[56rem]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div>
           <h2>Seu passeio do cavalo</h2>
-          <p className="chamada">
+          <p className="mt-4 max-w-[58ch]">
             Um cavalo consegue visitar as 64 casas do tabuleiro, uma vez cada, e voltar ao começo. Este desenho é um desses
             caminhos. A cada atividade que você termina, o cavalo avança nele.
           </p>
-          <p className="mt-7 font-titulo text-3xl font-bold text-texto">
+          <p className="mt-6 font-titulo text-2xl font-extrabold text-texto">
             {feitas} de {total} atividades
           </p>
           <p className="mt-2">
@@ -57,15 +57,15 @@ export function Rodape() {
             )}
           </div>
         </div>
-        <div className="relative mx-auto w-full max-w-xl">
+        <div className="relative mx-auto w-full max-w-md">
           <Passeio parte={feitas / total} />
           {!proxima && <Festa />}
         </div>
       </div>
 
-      <div className="miolo mt-[clamp(3.5rem,7vw,6rem)] grid gap-x-16 gap-y-8 border-t border-white/12 pt-9 text-base min-[56rem]:grid-cols-3">
+      <div className="miolo mt-10 grid gap-x-12 gap-y-6 text-base min-[56rem]:grid-cols-3">
         <div>
-          <p className="flex items-center gap-2.5 font-titulo text-xl font-extrabold tracking-tight text-texto">
+          <p className="flex items-center gap-2.5 font-titulo text-lg font-extrabold tracking-tight text-texto">
             <Marca />
             Xadrez Fácil
           </p>
@@ -76,7 +76,7 @@ export function Rodape() {
           ninguém. Se você limpar os dados ou trocar de aparelho, começa de novo.
         </p>
         <p>
-          Créditos: regras conferidas pela biblioteca chess.js. Letras Gabarito e Inter, ícones Lucide e peças da fonte DejaVu
+          Créditos: regras conferidas pela biblioteca chess.js. Letras Montserrat e Inter, ícones Lucide e peças da fonte DejaVu
           Sans, todos de uso livre.
         </p>
       </div>

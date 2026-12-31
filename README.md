@@ -4,7 +4,7 @@ Site em português que ensina xadrez a quem nunca jogou, das regras à primeira 
 
 ## O que tem
 
-- **Jogar**: partida contra o computador (Fácil e Médio), com dica explicada, desfazer, virar tabuleiro, capturas e lista de lances em português. No fim, "Rever meus erros" mostra até três lances que custaram caro, o que era melhor e por quê, e deixa jogar de novo a partir dali. A partida em andamento volta depois de recarregar.
+- **Jogar**: partida contra o computador (Fácil e Médio), com dica explicada, desfazer, virar tabuleiro, capturas, barra de vantagem e lista de lances em português. Tocar em um lance da lista mostra aquela posição, sem mexer na partida. No fim, "Rever meus erros" mostra até três lances que custaram caro, o que era melhor e por quê, e deixa jogar de novo a partir dali. A partida em andamento volta depois de recarregar.
 - **Aprender as peças**: 6 peças e 3 lances especiais (roque, promoção, en passant), cada um com tabuleiro interativo.
 - **Lições**: trilha de 6 lições. Cada tela traz uma ideia e pede uma ação no tabuleiro.
 - **Exercícios**: 8 posições com dica progressiva e uma revisão espaçada com 12 cartões de 1 lance.
@@ -61,4 +61,6 @@ Acrescente um item em `src/dados/exercicios.ts` com a posição (FEN), a soluç�
 
 ## Créditos
 
-Regras: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2). Letras: Gabarito e Inter (OFL). Ícones: [Lucide](https://lucide.dev) (ISC). Peças: DejaVu Sans (licença livre Bitstream Vera). Os textos das licenças estão em `src/fontes/LICENCAS.txt`.
+A organização das telas segue a dos grandes sites de xadrez. Nome, marca, personagens (`src/componentes/Retrato.tsx`) e desenho das peças são deste projeto.
+
+Regras: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2). Letras: Montserrat e Inter (OFL). Ícones: [Lucide](https://lucide.dev) (ISC). Peças: DejaVu Sans (licença livre Bitstream Vera). Os textos das licenças estão em `src/fontes/LICENCAS.txt`.

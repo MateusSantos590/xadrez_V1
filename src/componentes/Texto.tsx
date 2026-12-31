@@ -39,7 +39,7 @@ export function CartaoGlossario() {
     <div id={ID} popover="auto" className="glossario" role="dialog" aria-label={titulo}>
       <p className="font-titulo text-xl font-bold">{titulo}</p>
       <p className="mt-1">{explicacao}</p>
-      <button type="button" className="botao botao-tinta mt-4" popoverTarget={ID} popoverTargetAction="hide">
+      <button type="button" className="botao botao-verde mt-4" popoverTarget={ID} popoverTargetAction="hide">
         Entendi
       </button>
     </div>

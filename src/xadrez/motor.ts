@@ -178,6 +178,22 @@ function buscar(jogo: Chess, prof: number, alfa: number, beta: number, altura: n
   return alfa
 }
 
+/**
+ * Quem está melhor agora, em centésimos de peão para as brancas. Resolve as capturas pendentes
+ * antes de responder, para a barra não elogiar quem acabou de deixar a dama solta.
+ */
+export function vantagem(jogo: Chess): number {
+  if (jogo.isCheckmate()) return jogo.turn() === 'w' ? -MATE : MATE
+  if (jogo.isDraw()) return 0
+  let nota: number
+  try {
+    nota = quieta(jogo, -Infinity, Infinity, 4, 0, performance.now() + 60)
+  } catch {
+    nota = avaliar(jogo)
+  }
+  return jogo.turn() === 'w' ? nota : -nota
+}
+
 type Nota = { san: string; nota: number }
 const MARGEM = 60
 

@@ -5,6 +5,7 @@ import { tocar } from '../estado/som'
 import { avisoDePerda, porQueEIlegal, porQueNaoEMate } from '../xadrez/explicar'
 import { criarJogo, type Move, type Square } from '../xadrez/regras'
 import { Balao, Mesa, type Tom } from './Mesa'
+import { Peca } from './Peca'
 import { Tabuleiro, type Marca, type Seta } from './Tabuleiro'
 import { Texto } from './Texto'
 
@@ -167,6 +168,14 @@ export function Desafio({ desafio, topo, acoes, onResolvido }: Props) {
       topo={
         <>
           {topo}
+          <p className="mt-3 flex items-center gap-2.5 font-titulo font-bold text-texto">
+            <span
+              className={`grid size-8 place-items-center rounded-md text-2xl ${aluno === 'w' ? 'bg-peca-preta' : 'bg-creme'}`}
+            >
+              <Peca tipo="k" cor={aluno} />
+            </span>
+            Você joga com as {aluno === 'w' ? 'brancas' : 'pretas'}
+          </p>
           <p className="mt-3 text-lg font-medium">
             <Texto>{enunciado}</Texto>
           </p>
