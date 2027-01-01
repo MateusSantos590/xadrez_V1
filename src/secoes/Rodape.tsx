@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { apagarProgresso, resumo, useProgresso } from '../estado/progresso'
 
 export function Rodape() {
-  const { feitas } = resumo(useProgresso())
+  const progresso = useProgresso()
+  const comecou = resumo(progresso).feitas > 0 || progresso.dias.length > 0
   const [confirmar, setConfirmar] = useState(false)
   return (
     <footer className="faixa">
@@ -28,7 +29,7 @@ export function Rodape() {
               </button>
             </p>
           ) : (
-            feitas > 0 && (
+            comecou && (
               <button type="button" className="botao botao-liso" onClick={() => setConfirmar(true)}>
                 <Trash2 aria-hidden />
                 Apagar meu progresso
@@ -37,8 +38,8 @@ export function Rodape() {
           )}
         </div>
         <p>
-          Regras conferidas pela biblioteca chess.js. Letras Montserrat e Inter, ícones Lucide e peças da fonte DejaVu Sans, todos
-          de uso livre.
+          Regras conferidas pela biblioteca chess.js. Posições dos exercícios de partidas do Lichess. Letras Montserrat e Inter,
+          ícones Lucide e peças da fonte DejaVu Sans. Tudo de uso livre.
         </p>
       </div>
     </footer>

@@ -1,5 +1,6 @@
 /** Transforma lances em explicações: por que um lance é bom e por que outro não funcionou. */
 import type { Chess, Color, Move, PieceSymbol, Square } from 'chess.js'
+import { saldo, saldoDaTroca } from './golpes'
 import { CASAS, PECAS, casaDoRei, comArtigo, comArtigoIndefinido, comVezDe, criarJogo, maiuscula, pontos } from './regras'
 
 const MOVIMENTO: Record<PieceSymbol, string> = {
@@ -175,6 +176,22 @@ export function explicarTropeco(fen: string, resposta: string): { texto: string;
   if (l.promotion) return dizer(`O peão chega em ${l.to} e vira ${PECAS[l.promotion].nome}.`)
   if (depois.isCheck()) return dizer(`${quem} dá xeque em ${l.to}. Você salva o rei, e ele captura outra peça em seguida.`)
   return dizer(`${quem} vai para ${l.to}, e você perde uma peça logo depois.`)
+}
+
+/**
+ * O pior que o adversário faz logo depois de um lance: dar mate ou ganhar peças na troca. null se nada disso acontece.
+ * Olha só a resposta imediata, por isso cabe entre um toque e outro.
+ */
+export function castigo(l: Move): { texto: string; de: Square; para: Square } | null {
+  const respostas = criarJogo(l.after).moves({ verbose: true })
+  const mate = respostas.find((r) => r.san.endsWith('#'))
+  if (mate) return explicarTropeco(l.after, mate.san)
+  const antes = saldo(criarJogo(l.before), l.color)
+  const pior = respostas
+    .filter((r) => r.captured)
+    .map((r) => ({ r, fica: saldoDaTroca(r.after, r.to, l.color) - antes }))
+    .sort((a, b) => a.fica - b.fica)[0]
+  return pior && pior.fica <= -2 ? explicarTropeco(l.after, pior.r.san) : null
 }
 
 /** O que deu errado em um lance da partida e o que teria sido melhor. */

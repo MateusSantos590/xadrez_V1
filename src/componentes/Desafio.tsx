@@ -2,8 +2,9 @@ import { Lightbulb, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Desafio as Dados } from '../dados/tipos'
 import { tocar } from '../estado/som'
-import { avisoDePerda, porQueEIlegal, porQueNaoEMate } from '../xadrez/explicar'
-import { criarJogo, type Move, type Square } from '../xadrez/regras'
+import { castigo, porQueEIlegal, porQueNaoEMate } from '../xadrez/explicar'
+import { fugasFechadas, quemDaXeque, setasDoGolpe } from '../xadrez/golpes'
+import { casaDoRei, criarJogo, type Move, type Square } from '../xadrez/regras'
 import { Enunciado, Mesa, type Titulo, type Tom } from './Mesa'
 import { Tabuleiro, type Marca, type Seta } from './Tabuleiro'
 import { Texto } from './Texto'
@@ -34,6 +35,17 @@ const executar = (fen: string, lance: string) => {
   return criarJogo(fen).move({ from: de, to: para, promotion })
 }
 
+/** No fim, o tabuleiro mostra o mate: quem ataca o rei e quais casas estavam fechadas. */
+function desenharMate(fen: string) {
+  const jogo = criarJogo(fen)
+  if (!jogo.isCheckmate()) return { setas: [], marcas: {} }
+  const rei = casaDoRei(jogo, jogo.turn())!
+  return {
+    setas: quemDaXeque(jogo).map((de) => ({ de, para: rei })),
+    marcas: Object.fromEntries(fugasFechadas(jogo).map((c) => [c, 'fechada' as const])),
+  }
+}
+
 /**
  * Uma posição, uma tarefa. Corrige na hora, explica o erro, volta a posição e
  * aumenta a ajuda aos poucos: a peça, depois a casa, depois a solução.
@@ -47,7 +59,9 @@ export function Desafio({ desafio, titulo, lembrete = COMO_JOGAR, acoes, extra, 
     ajuda: 0,
     fala: null as { tom: Tom; texto: string; palavra?: string } | null,
     marcas: {} as Partial<Record<Square, Marca>>,
-    ultimo: null as Seta | null,
+    ultimo: (desafio.ultimo ?? null) as Seta | null,
+    /** Setas que explicam o que acabou de acontecer. */
+    setas: [] as Seta[],
   })
   const [e, setE] = useState(inicial)
   const limpo = useRef(true)
@@ -82,18 +96,23 @@ export function Desafio({ desafio, titulo, lembrete = COMO_JOGAR, acoes, extra, 
       fen,
       fase: 'solucao',
       marcas: {},
+      setas: [],
       ultimo: null,
       fala: { tom: 'dica', palavra: 'Solução', texto: 'Veja como se faz…' },
     })
     passos.forEach((passo, i) =>
-      depoisDe(700 * (i + 1), () => {
+      depoisDe(900 * (i + 1), () => {
         const l = executar(atual, passo)
         atual = l.after
+        const fim = i === passos.length - 1
+        const mate = desenharMate(atual)
         mudar({
           fen: atual,
           ultimo: { de: l.from, para: l.to },
-          ...(i === passos.length - 1 && {
-            marcas: { [l.to]: 'certo' },
+          // A seta do golpe fica no tabuleiro durante a resposta do adversário.
+          setas: fim ? mate.setas : (etapa + i) % 2 === 0 ? setasDoGolpe(l) : [],
+          ...(fim && {
+            marcas: { ...mate.marcas, [l.to]: 'certo' },
             fala: { tom: 'dica', palavra: 'Solução', texto: `${desafio.acerto} Agora repita você!` },
           }),
         })
@@ -106,6 +125,15 @@ export function Desafio({ desafio, titulo, lembrete = COMO_JOGAR, acoes, extra, 
     const ajuda = e.ajuda + 1
     if (ajuda >= 3) return mostrarSolucao(e.fen, e.etapa)
     mudar({ ajuda, fala: { tom: 'dica', texto: textoDaAjuda(ajuda) } })
+  }
+
+  /** Por que um lance que não perde nada também não serve. */
+  function oQueFalta(l: Move) {
+    const restam = (desafio.solucao.length - e.etapa + 1) / 2
+    if (desafio.objetivo === 'mate') return `Assim o mate não sai em ${restam} lances.`
+    if (!e.etapa) return desafio.erroGeral || 'Não é esse o lance.'
+    const capturava = executar(e.fen, esperado).captured
+    return capturava && !l.captured ? 'Falta completar: capture a peça que ficou na mira.' : 'O golpe ainda não acabou.'
   }
 
   function aoLancar(l: Move) {
@@ -121,29 +149,41 @@ export function Desafio({ desafio, titulo, lembrete = COMO_JOGAR, acoes, extra, 
     if (certo) {
       const resposta = desafio.solucao[e.etapa + 1]
       if (!resposta) {
+        const mate = desenharMate(l.after)
         mudar({
           fen: l.after,
           ultimo,
           fase: 'certo',
           ajuda: 0,
-          marcas: { [l.to]: 'certo' },
+          setas: mate.setas,
+          marcas: { ...mate.marcas, [l.to]: 'certo' },
           fala: { tom: 'certo', texto: desafio.acerto },
         })
         tocar('acerto')
         onResolvido?.(limpo.current)
         return
       }
+      const setas = setasDoGolpe(l)
       mudar({
         fen: l.after,
         ultimo,
         fase: 'espera',
         ajuda: 0,
+        setas,
         marcas: { [l.to]: 'certo' },
-        fala: { tom: 'certo', texto: desafio.parcial ?? 'Isso! Continue.' },
+        fala: { tom: 'certo', texto: desafio.parciais?.[e.etapa / 2] ?? desafio.parcial ?? 'Isso! Continue.' },
       })
-      depoisDe(800, () => {
+      // Com setas há o que olhar: o adversário espera um pouco mais.
+      depoisDe(setas.length ? 1300 : 800, () => {
         const r = executar(l.after, resposta)
-        mudar({ fen: r.after, ultimo: { de: r.from, para: r.to }, fase: 'jogando', etapa: e.etapa + 2, marcas: {} })
+        mudar({
+          fen: r.after,
+          ultimo: { de: r.from, para: r.to },
+          fase: 'jogando',
+          etapa: e.etapa + 2,
+          marcas: {},
+          setas: [],
+        })
       })
       return
     }
@@ -151,20 +191,22 @@ export function Desafio({ desafio, titulo, lembrete = COMO_JOGAR, acoes, extra, 
     limpo.current = false
     tocar('erro')
     const ajuda = e.ajuda + 1
-    const motivo =
-      desafio.erros?.[lance] ||
-      (falta === 'mate'
-        ? porQueNaoEMate(l)
-        : [
-            avisoDePerda(l),
-            e.etapa ? 'Falta completar: capture a peça que ficou na mira.' : desafio.erroGeral || 'Não é esse o lance.',
-          ]
-            .filter(Boolean)
-            .join(' '))
+    const escrito = desafio.erros?.[lance]
+    const pune = !escrito && falta !== 'mate' ? castigo(l) : null
+    const motivo = escrito || (falta === 'mate' ? porQueNaoEMate(l) : [pune?.texto, oQueFalta(l)].filter(Boolean).join(' '))
     const proximo = ajuda < 3 ? ` Dica: ${textoDaAjuda(ajuda)}` : ' Vou mostrar a solução.'
-    mudar({ fen: l.after, ultimo, fase: 'espera', marcas: { [l.to]: 'erro' }, fala: { tom: 'erro', texto: motivo + proximo } })
-    depoisDe(ajuda < 3 ? 1400 : 3200, () =>
-      ajuda < 3 ? mudar({ fen: e.fen, ultimo: null, fase: 'jogando', marcas: {}, ajuda }) : mostrarSolucao(e.fen, e.etapa),
+    mudar({
+      fen: l.after,
+      ultimo,
+      fase: 'espera',
+      setas: pune ? [{ de: pune.de, para: pune.para, tom: 'ruim' }] : [],
+      marcas: { [l.to]: 'erro' },
+      fala: { tom: 'erro', texto: motivo + proximo },
+    })
+    depoisDe(ajuda === 3 ? 3200 : pune ? 2200 : 1400, () =>
+      ajuda < 3
+        ? mudar({ fen: e.fen, ultimo: e.ultimo, fase: 'jogando', marcas: {}, setas: [], ajuda })
+        : mostrarSolucao(e.fen, e.etapa),
     )
   }
 
@@ -195,7 +237,7 @@ export function Desafio({ desafio, titulo, lembrete = COMO_JOGAR, acoes, extra, 
           jogaCom={jogando ? aluno : null}
           virado={aluno === 'b'}
           marcas={marcas}
-          setas={jogando && e.ajuda >= 2 ? [{ de, para }] : []}
+          setas={jogando ? (e.ajuda >= 2 ? [{ de, para }] : []) : e.setas}
           ultimo={e.ultimo}
           onLance={aoLancar}
           onIlegal={(a, b) => mudar({ fala: { tom: 'dica', texto: porQueEIlegal(e.fen, a, b) } })}

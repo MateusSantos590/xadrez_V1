@@ -3,6 +3,8 @@
  * - A organização segue a dos grandes sites de xadrez: menu com ícones na lateral, tabuleiro grande,
  *   painel escuro ao lado, botões verdes com relevo. No celular o menu vira abas no pé da tela.
  *   A trilha, a barra de andamento e o resultado em faixa seguem os aplicativos de ensino. Nome, marca, personagens e desenho das peças são próprios.
+ * - Exercícios tem três partes (golpes, aberturas, finais). O tema se apresenta com uma cena: 15 casas de tabuleiro com
+ *   o golpe desenhado em seta. A mesma cena está na lista, na página do tema e no fim da série.
  * - Cada aba é uma lista com nomes e contagem. Tocar em um item abre o modo foco (.foco): menu e rodapé saem, e
  *   ficam a barra de andamento, o pedido, o tabuleiro e a faixa do resultado, colada ao botão de seguir.
  * - O tabuleiro é medido pela altura da janela (--tab), para a tarefa caber sem rolar. O pedido não muda de tamanho
@@ -280,6 +282,8 @@
       align-items: stretch;
       gap: 0.4rem;
       height: 100svh;
+      /* Sem isto, a altura do menu entra na conta da linha do rodapé e sobra uma tela vazia no fim das páginas longas. */
+      margin-bottom: -100svh;
       padding: 1rem 0.5rem;
       overflow-y: auto;
       scrollbar-width: none;
@@ -653,7 +657,417 @@
     background: none;
   }
 
-  /* Revisão: uma faixa antes dos temas quando há cartões, ou depois deles quando não há. */
+  /* Cena: 15 casas com o golpe desenhado. Vale como ilustração do tema nas listas, na página dele e no fim da série. */
+  .cena {
+    position: relative;
+    display: grid;
+    grid-template: repeat(3, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr));
+    aspect-ratio: 5 / 3;
+    overflow: hidden;
+    border-radius: var(--radius-item);
+    container-type: inline-size;
+  }
+  .cena > span {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+    background: var(--color-casa);
+    font-size: 18.5cqw;
+    line-height: 1;
+  }
+  .cena > [data-clara] {
+    background: var(--color-creme);
+  }
+  .cena > svg {
+    position: absolute;
+    inset: 0;
+    fill: var(--color-ambar);
+    stroke: var(--color-ambar);
+    stroke-width: 0.13;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cena polygon {
+    stroke-width: 0.04;
+  }
+
+  /* As três partes da aba. Um trilho escuro com a parte aberta em destaque. */
+  .partes {
+    display: flex;
+    gap: 0.25rem;
+    max-width: 34rem;
+    margin-bottom: clamp(1.1rem, 2vw, 1.5rem);
+    padding: 0.25rem;
+    border-radius: 0.75rem;
+    background: var(--painel);
+  }
+  .partes > a {
+    flex: auto;
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.3rem;
+    border-radius: var(--radius-item);
+    font-family: var(--font-titulo);
+    font-size: clamp(0.9375rem, 3.6vw, 1.0625rem);
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
+    color: var(--color-texto-suave);
+  }
+  .partes > a:hover {
+    background: var(--color-fundo);
+  }
+  .partes > a[aria-current] {
+    background: var(--color-painel-claro);
+    color: var(--color-texto);
+  }
+
+  /* Treino do dia e revisão, lado a lado: o que muda todo dia vem antes do que fica parado. */
+  .do-dia {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: clamp(1.5rem, 3vw, 2.25rem);
+  }
+  @media (width >= 48rem) {
+    .do-dia {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      gap: 0.9rem;
+    }
+  }
+  .treino-do-dia {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: 5.5rem;
+    padding: 0.9rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--color-laranja);
+    box-shadow: 0 4px 0 color-mix(in oklab, var(--color-laranja) 55%, black);
+    line-height: 1.35;
+    color: var(--color-tinta);
+    transition:
+      transform 0.12s var(--ease-pouso),
+      background-color 0.12s;
+  }
+  .treino-do-dia:hover {
+    background: color-mix(in oklab, var(--color-laranja), white 14%);
+  }
+  .treino-do-dia:active {
+    transform: translateY(2px);
+  }
+  .treino-do-dia[data-feito] {
+    background: var(--painel);
+    box-shadow: 0 4px 0 rgb(0 0 0 / 0.3);
+    color: var(--color-texto-suave);
+  }
+  .treino-do-dia[data-feito] strong {
+    color: var(--color-texto);
+  }
+  .treino-do-dia > span {
+    flex: 1;
+    min-width: 0;
+  }
+  .treino-do-dia > span > * {
+    display: block;
+  }
+  .treino-do-dia strong {
+    font-family: var(--font-titulo);
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+  .treino-do-dia > svg {
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .treino-do-dia > svg:last-child {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+
+  /* Temas: a cena em cima e o nome embaixo. Dois por linha já no celular. */
+  .mosaico {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  @media (width >= 60rem) {
+    .mosaico {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.9rem;
+    }
+  }
+  .peca-do-mosaico {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    height: 100%;
+    padding: 0.55rem 0.55rem 0.75rem;
+    border-radius: 0.75rem;
+    background: var(--painel);
+    box-shadow: 0 4px 0 rgb(0 0 0 / 0.3);
+    transition:
+      transform 0.12s var(--ease-pouso),
+      background-color 0.12s;
+  }
+  .peca-do-mosaico:hover {
+    background: color-mix(in oklab, var(--painel), var(--color-painel) 55%);
+  }
+  .peca-do-mosaico:active {
+    transform: translateY(2px);
+  }
+  .peca-do-mosaico[data-atual] {
+    box-shadow:
+      inset 0 0 0 3px var(--color-verde),
+      0 4px 0 rgb(0 0 0 / 0.3);
+  }
+  .peca-do-mosaico > .nome {
+    margin-top: 0.35rem;
+    font-family: var(--font-titulo);
+    font-size: clamp(1rem, 1.5vw, 1.125rem);
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--color-texto);
+  }
+  .peca-do-mosaico > .agora {
+    position: absolute;
+    top: 0.95rem;
+    left: 0.95rem;
+    margin: 0;
+    background: var(--color-verde);
+    color: var(--color-verde-tinta);
+  }
+  .peca-do-mosaico > .texto {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .peca-do-mosaico > .detalhe {
+    display: grid;
+    gap: 0.4rem;
+    margin-top: auto;
+    padding-top: 0.2rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .tres-barras {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+  .tres-barras > .barra {
+    height: 0.4rem;
+  }
+  /* No celular a cena já conta a ideia. A frase fica para a página do tema. */
+  @media (width < 40rem) {
+    .peca-do-mosaico > .texto {
+      display: none;
+    }
+  }
+  /* Grupo ímpar em duas colunas: o último tema ocupa a linha toda, com a cena ao lado do nome e da frase. */
+  @media (width < 60rem) {
+    .mosaico > li:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+    .mosaico > li:last-child:nth-child(odd) > a {
+      display: grid;
+      grid-template: auto 1fr auto / repeat(2, minmax(0, 1fr));
+      column-gap: 0.9rem;
+    }
+    .mosaico > li:last-child:nth-child(odd) .cena {
+      grid-row: 1 / -1;
+    }
+    .mosaico > li:last-child:nth-child(odd) .texto {
+      display: block;
+    }
+  }
+
+  /* Página do tema: a ideia de um lado, as três séries do outro. */
+  .pagina-do-tema {
+    display: grid;
+    gap: clamp(1rem, 2vw, 1.5rem) clamp(1.5rem, 3.5vw, 3rem);
+  }
+  .pagina-do-tema > .voltar {
+    justify-self: start;
+    margin-left: -0.6rem;
+    padding-inline: 0.5rem 0.75rem;
+  }
+  .sobre-o-tema {
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+  }
+  .sobre-o-tema h1 {
+    font-size: clamp(1.6rem, 2.6vw, 2.2rem);
+  }
+  .sobre-o-tema p {
+    max-width: 46ch;
+    margin-top: 0.5rem;
+  }
+  .series {
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+  }
+  .serie {
+    display: grid;
+    gap: 0.8rem;
+    /* Dos lados, o bastante para as seis casas terem 44px também em telas de 320. */
+    padding: 0.9rem 0.75rem;
+    border-radius: 0.75rem;
+    background: var(--painel);
+  }
+  .serie p {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .casas-da-serie,
+  .casas-do-fim {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    overflow: hidden;
+    max-width: 24rem;
+    border-radius: 0.35rem;
+  }
+  .casas-da-serie a,
+  .casas-do-fim li {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    min-height: 2.75rem;
+    width: 100%;
+    background: var(--color-casa);
+    font-family: var(--font-titulo);
+    font-size: 1.125rem;
+    font-weight: 800;
+    color: var(--color-tinta);
+  }
+  .casas-da-serie li:nth-child(odd) > a {
+    background: var(--color-creme);
+  }
+  .casas-da-serie a:hover {
+    background-image: linear-gradient(rgb(255 255 51 / 0.42) 0 0);
+  }
+  .casas-da-serie a:focus-visible {
+    outline: 4px solid var(--color-foco-casa);
+    outline-offset: -4px;
+  }
+  .casas-da-serie a[data-feita] {
+    background-image: linear-gradient(rgb(104 178 40 / 0.75) 0 0);
+  }
+  .casas-da-serie svg,
+  .casas-do-fim svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    stroke-width: 3.25;
+  }
+  .vizinhos {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .vizinhos > :last-child:not(:first-child) {
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+  @media (width >= 56rem) {
+    .pagina-do-tema {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    }
+    .pagina-do-tema > :is(.voltar, .vizinhos) {
+      grid-column: 1 / -1;
+    }
+    .serie {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+    .serie > ol {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      max-width: none;
+    }
+    .casas-da-serie a {
+      aspect-ratio: auto;
+      height: 3.5rem;
+    }
+  }
+
+  /* Fim de série e de treino: uma casa por exercício. */
+  .casas-do-fim {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 3.25rem;
+  }
+  .casas-do-fim li {
+    background: var(--color-amarelo);
+  }
+  .casas-do-fim li[data-ok] {
+    background: var(--color-verde);
+  }
+  .cena-do-fim {
+    width: min(100%, 15rem);
+  }
+  .placar.medida {
+    max-width: 20rem;
+    text-align: left;
+  }
+
+  /* Abertura e final: os lances já feitos e os passos numerados. */
+  .anotados {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--color-texto-suave);
+  }
+  .anotados b {
+    font-weight: 600;
+    color: var(--color-texto-fraco);
+  }
+  .metodo > ol {
+    display: grid;
+    gap: 0.35rem;
+    padding-left: 1.4rem;
+    list-style: decimal;
+    line-height: 1.4;
+  }
+  .metodo > ol > li::marker {
+    font-weight: 700;
+  }
+  .metodo > summary > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--color-texto-fraco);
+    transition: transform 0.12s;
+  }
+  .metodo[open] > summary > svg {
+    transform: rotate(180deg);
+  }
+  .metodo > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: fit-content;
+    min-height: 2.75rem;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--color-texto);
+  }
+  .metodo > p {
+    margin-top: 0.6rem;
+    line-height: 1.4;
+  }
+  .espera {
+    padding: 30svh 1rem;
+    text-align: center;
+  }
+
+  /* Revisão e atalhos do início: uma faixa com ícone, nome e uma linha. */
   .faixa-revisao,
   .ao-lado > .atalho {
     display: flex;
@@ -666,12 +1080,6 @@
     box-shadow: 0 4px 0 rgb(0 0 0 / 0.3);
     line-height: 1.35;
     transition: background-color 0.12s;
-  }
-  .faixa-revisao {
-    margin-top: clamp(1.75rem, 3vw, 2.25rem);
-  }
-  .faixa-revisao[data-cheia] {
-    margin: 0 0 1.75rem;
   }
   :is(.faixa-revisao, .atalho):hover {
     background: color-mix(in oklab, var(--painel), var(--color-painel) 55%);
@@ -930,6 +1338,13 @@
     --casa: 3.75rem;
     --altura: 5.5rem;
     padding: 0.4rem 1rem 1.1rem;
+  }
+  /* Em tela muito estreita, menos curva e mais altura: a frase de cada parada ganha espaço. */
+  @media (width < 22.5rem) {
+    .etapa > ol {
+      --passo: 0.4rem;
+      --altura: 7rem;
+    }
   }
   .etapa li {
     position: relative;
@@ -1199,7 +1614,8 @@
     margin-top: 0.35rem;
   }
   .pretas {
-    margin-right: 0.35rem;
+    display: inline-block;
+    margin: 0 0.35rem 0.15rem 0;
     padding: 0.05rem 0.4rem;
     border-radius: 0.3rem;
     background: var(--color-tinta);
@@ -1305,6 +1721,7 @@
     color: var(--color-texto);
   }
   .fim-da-licao > .acoes {
+    justify-content: center;
     width: 100%;
     margin-top: 0.75rem;
   }
@@ -1855,6 +2272,10 @@
   }
   .casa[data-marca='erro'] {
     background-image: linear-gradient(rgb(216 64 47 / 0.72) 0 0);
+  }
+  /* Casa para onde o rei não pode fugir, no desenho do xeque-mate. */
+  .casa[data-marca='fechada'] {
+    background-image: linear-gradient(rgb(216 64 47 / 0.38) 0 0);
   }
   .casa[data-marca='dica'],
   .casa[data-marca='alvo'] {

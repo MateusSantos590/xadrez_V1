@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { CartaoGlossario } from './componentes/Texto'
 import { emFoco, irAoTitulo, useLugar, type Aba } from './estado/aba'
+import { useVersaoDaPartida } from './estado/partida'
 import { MENU } from './secoes/abas'
 import { Cabecalho } from './secoes/Cabecalho'
 import { Dicas } from './secoes/Dicas'
@@ -27,6 +28,7 @@ export function App() {
   const { aba, tarefa } = lugar
   // Dentro de uma tarefa, menu e rodapé saem: ficam o tabuleiro, o pedido e o botão.
   const foco = emFoco(lugar)
+  const partida = useVersaoDaPartida()
   const principal = useRef<HTMLElement>(null)
   // A partida continua viva ao trocar de aba: depois da primeira visita, a tela dela só fica escondida.
   const [jogou, setJogou] = useState(aba === 'jogar')
@@ -62,7 +64,7 @@ export function App() {
           const cheia = foco && id === aba
           return (
             <section
-              key={id}
+              key={id === 'jogar' ? `jogar-${partida}` : id}
               id={id}
               className={`tela ${cheia ? 'foco' : 'faixa'}`}
               aria-labelledby={`t-${id}`}

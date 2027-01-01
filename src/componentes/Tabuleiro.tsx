@@ -16,7 +16,8 @@ import {
 import { tocar as tocarSom } from '../estado/som'
 import { Peca } from './Peca'
 
-export type Marca = 'dica' | 'alvo' | 'certo' | 'erro' | 'foco'
+/** 'fechada' marca, no xeque-mate, as casas para onde o rei não pode fugir. */
+export type Marca = 'dica' | 'alvo' | 'certo' | 'erro' | 'foco' | 'fechada'
 /** 'ruim' e 'boa' servem à revisão da partida: o lance jogado e o que era melhor. */
 export type Seta = { de: Square; para: Square; tom?: 'ruim' | 'boa' }
 

@@ -36,8 +36,12 @@ jobs:
         include:
           - parte: partidas
             args: jogos
-          - parte: exercícios
-            args: temas
+          - parte: exercícios, metade 1
+            args: temas 0
+          - parte: exercícios, metade 2
+            args: temas 1
+          - parte: aberturas, finais e treino
+            args: cenas aberturas,finais,treinoDoDia
           - parte: jogar e revisar
             args: cenas dicaNoXeque,golpe1,golpe2,golpe3,controlesDaPartida,revisaoDaPartida,niveis,pausaDoProfessor,avisoDePerigo
           - parte: telas e offline

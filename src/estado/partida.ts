@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { criarJogo, FEN_INICIAL, verificarFim, type Color, type Move } from '../xadrez/regras'
 import { ehNivel, type NivelId } from '../dados/niveis'
 import type { Forca, Tropeco } from '../xadrez/motor'
@@ -132,3 +132,22 @@ export function validarPartida(d: unknown): PartidaSalva | null {
 
 export const lerPartida = () => validarPartida(lerJson(CHAVE))
 export const salvarPartida = (p: PartidaSalva | null) => gravarJson(CHAVE, p)
+
+let versao = 0
+const ouvintes = new Set<() => void>()
+/** Troca a partida em andamento por outra, começada em outro lugar do site. Quem usa leva a pessoa até ela. */
+export function trocarPartida(p: PartidaSalva) {
+  salvarPartida(p)
+  versao++
+  ouvintes.forEach((f) => f())
+}
+/** Muda quando a partida é trocada por fora: serve de chave para a tela da partida recomeçar do que está salvo. */
+export const useVersaoDaPartida = () =>
+  useSyncExternalStore(
+    (f) => {
+      ouvintes.add(f)
+      return () => ouvintes.delete(f)
+    },
+    () => versao,
+    () => 0,
+  )

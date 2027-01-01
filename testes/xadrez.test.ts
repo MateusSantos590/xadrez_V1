@@ -309,6 +309,10 @@ describe('endereços', () => {
     expect(emFoco(lerEndereco('#jogar/rei'))).toBe(false)
     expect(emFoco(lerEndereco('#pecas/rei'))).toBe(true)
     expect(emFoco(lerEndereco(PARTIDA))).toBe(true)
+    // A página de cada tema e as outras duas partes dos exercícios são lista. O exercício e a abertura são tarefa.
+    for (const lista of ['duplo', 'aberturas', 'finais']) expect(emFoco(lerEndereco(`#exercicios/${lista}`))).toBe(false)
+    for (const tarefa of ['duplo-m3', 'italiana', 'final-dama', 'treino'])
+      expect(emFoco(lerEndereco(`#exercicios/${tarefa}`))).toBe(true)
     expect(emFoco(lerEndereco('#jogar'))).toBe(false)
   })
   it('endereço inventado não quebra: volta para a lista ou para o início', () => {
@@ -320,9 +324,11 @@ describe('endereços', () => {
     let p = interpretar({})
     for (let a = proximaAtividade(p); a; a = proximaAtividade(p)) {
       const lugar = lerEndereco(a.endereco)
-      expect(lugar).toEqual({ aba: a.secao, tarefa: a.id === 'primeira-partida' ? null : a.id })
-      const tipo = a.secao === 'jogar' ? 'jogos' : a.secao
-      p = { ...p, [tipo]: [...p[tipo], a.id] }
+      expect(lugar.aba).toBe(a.secao)
+      // A série de exercícios abre no primeiro que falta, e a primeira partida, na escolha do adversário.
+      const tarefa = a.tipo === 'exercicios' ? a.ids.find((id) => !p.exercicios.includes(id)) : a.id
+      expect(lugar.tarefa).toBe(a.id === 'primeira-partida' ? null : tarefa)
+      p = { ...p, [a.tipo]: [...p[a.tipo], tarefa] }
     }
   })
   it('cada dica leva a um treino que existe', () => {
@@ -345,14 +351,29 @@ describe('progresso', () => {
       { dias: ['ontem', 3, null], jogos: ['outra'], parada: 'mate' },
       { parada: { licao: 'mate', tela: 99 } },
       { parada: { licao: 'inventada', tela: 1 } },
+      { treino: { forca: 100, dia: 'hoje', vistos: ['misto-99-1', 3] }, aberturas: ['outra'], finais: {} },
     ]
-    const vazio = { pecas: [], licoes: [], exercicios: [], jogos: [], coroas: {}, revisao: {}, dias: [], parada: null }
+    const vazio = {
+      pecas: [],
+      licoes: [],
+      exercicios: [],
+      aberturas: [],
+      finais: [],
+      jogos: [],
+      coroas: {},
+      revisao: {},
+      treino: { forca: 0, dia: null, vistos: [] },
+      dias: [],
+      parada: null,
+    }
     for (const lixo of lixos) expect(interpretar(lixo)).toEqual(vazio)
   })
   it('conta só atividades que existem', () => {
     const p = interpretar({ pecas: ['rei', 'rei', 'inventada'], exercicios: ['mate-escada'] })
     expect(p.pecas).toEqual(['rei'])
-    expect(resumo(p).feitas).toBe(2)
+    expect(p.exercicios).toEqual(['mate-escada'])
+    // No caminho, a parada é a série inteira: um exercício só ainda não fecha nenhuma.
+    expect(resumo(p).feitas).toBe(1)
     expect(proximaAtividade(p)?.nome).toBe('Dama')
   })
   it('não deixa um arquivo salvo mexer no protótipo dos objetos', () => {
@@ -367,15 +388,19 @@ describe('progresso', () => {
     expect([um.proxima, dois.proxima - um.proxima]).toEqual([dia, 3 * dia])
     expect(proximaRevisao(dois, false, 5)).toEqual({ caixa: 0, proxima: 5 })
   })
-  it('sugere peças, lições, uma partida, lances especiais, exercícios e, no fim, vencer os seis', () => {
+  it('sugere o caminho na ordem, intercalando treino e partida, até o último adversário', () => {
     let p = interpretar({})
     const ordem: string[] = []
+    const lugares: string[] = []
     for (let a = proximaAtividade(p); a; a = proximaAtividade(p)) {
       if (ordem.at(-1) !== a.secao) ordem.push(a.secao)
-      const tipo = a.secao === 'jogar' ? 'jogos' : a.secao
-      p = { ...p, [tipo]: [...p[tipo], a.id] }
+      lugares.push(a.endereco)
+      const feito = a.tipo === 'exercicios' ? a.endereco.split('/')[1] : a.id
+      p = { ...p, [a.tipo]: [...p[a.tipo], feito] }
     }
-    expect(ordem).toEqual(['pecas', 'licoes', 'jogar', 'pecas', 'exercicios', 'jogar'])
+    const meio = ['exercicios', 'jogar', 'exercicios', 'jogar', 'exercicios', 'jogar']
+    expect(ordem).toEqual(['pecas', 'licoes', 'jogar', 'pecas', ...meio])
+    expect(new Set(lugares).size).toBeGreaterThan(130)
     expect(resumo(p).feitas).toBe(resumo(p).total)
   })
   it('só cobra na revisão o que a pessoa já aprendeu, e a partir do dia seguinte', () => {
@@ -384,17 +409,15 @@ describe('progresso', () => {
     expect(paraRevisar(antes, dia)).toEqual([])
     const depois = agendar(interpretar({ pecas: ['torre'], exercicios: ['duplo-descoberto'] }), antes, 0)
     expect(paraRevisar(depois, dia - 1)).toEqual([])
-    const ids = paraRevisar(depois, dia).map((c) => c.id)
+    const ids = paraRevisar(depois, dia)
     expect(ids).toContain('rev-torre')
     expect(ids.every((id) => id === 'rev-torre' || id.startsWith('rev-duplo'))).toBe(true)
-    expect(
-      paraPraticar(depois)
-        .slice(0, ids.length)
-        .map((c) => c.id)
-        .sort(),
-    ).toEqual([...ids].sort())
+    expect(paraPraticar(depois).slice(0, ids.length).sort()).toEqual([...ids].sort())
     // Progresso salvo antes de existir o agendamento: o que já foi aprendido está pronto.
-    expect(paraRevisar(interpretar({ pecas: ['torre'] }), 1).map((c) => c.id)).toEqual(['rev-torre'])
+    expect(paraRevisar(interpretar({ pecas: ['torre'] }), 1)).toEqual(['rev-torre'])
+    // Um exercício errado entra na mesma fila, e na frente dos cartões prontos.
+    const comErro = interpretar({ pecas: ['torre'], revisao: { 'duplo-m3': { caixa: 0, proxima: 0 } } })
+    expect(paraRevisar(comErro, 1)).toEqual(['duplo-m3', 'rev-torre'])
   })
   it('marca os dias no relógio da pessoa', () => {
     const agora = new Date(2027, 0, 2, 0, 30).getTime()
