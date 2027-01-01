@@ -36,12 +36,43 @@ const nomear = (lista: { id: string; nome?: string; titulo?: string }[]) =>
  * O caminho de quem começa do zero, na ordem em que o site sugere. A primeira partida vem logo depois das
  * lições: é para jogar que a pessoa está aqui. Os lances especiais, que aparecem menos, ficam para depois dela.
  */
-const CAMINHO: { tipo: Tipo; secao: 'pecas' | 'licoes' | 'exercicios' | 'jogar'; itens: { id: string; nome: string }[] }[] = [
-  { tipo: 'pecas', secao: 'pecas', itens: nomear(PECAS_LICOES) },
-  { tipo: 'licoes', secao: 'licoes', itens: nomear(LICOES) },
-  { tipo: 'jogos', secao: 'jogar', itens: [{ id: 'primeira-partida', nome: 'Sua primeira partida' }] },
-  { tipo: 'pecas', secao: 'pecas', itens: nomear(ESPECIAIS) },
-  { tipo: 'exercicios', secao: 'exercicios', itens: nomear(EXERCICIOS) },
+export type Etapa = {
+  nome: string
+  texto: string
+  tipo: Tipo
+  secao: 'pecas' | 'licoes' | 'exercicios' | 'jogar'
+  itens: { id: string; nome: string }[]
+}
+export const CAMINHO: Etapa[] = [
+  { nome: 'As seis peças', texto: 'Como cada uma anda e captura', tipo: 'pecas', secao: 'pecas', itens: nomear(PECAS_LICOES) },
+  {
+    nome: 'As regras do jogo',
+    texto: 'Do tabuleiro aos primeiros lances',
+    tipo: 'licoes',
+    secao: 'licoes',
+    itens: nomear(LICOES),
+  },
+  {
+    nome: 'A primeira partida',
+    texto: 'Contra o computador, com dicas',
+    tipo: 'jogos',
+    secao: 'jogar',
+    itens: [{ id: 'primeira-partida', nome: 'Sua primeira partida' }],
+  },
+  {
+    nome: 'Três lances especiais',
+    texto: 'Os que fogem da regra de cada peça',
+    tipo: 'pecas',
+    secao: 'pecas',
+    itens: nomear(ESPECIAIS),
+  },
+  {
+    nome: 'Exercícios',
+    texto: 'Oito temas, do mais fácil ao mais difícil',
+    tipo: 'exercicios',
+    secao: 'exercicios',
+    itens: nomear(EXERCICIOS),
+  },
 ]
 const itensDe = (tipo: Tipo) => CAMINHO.filter((e) => e.tipo === tipo).flatMap((e) => e.itens)
 
@@ -196,7 +227,7 @@ export function resumo(p: Progresso) {
 export function proximaAtividade(p: Progresso) {
   for (const { tipo, secao, itens } of CAMINHO) {
     const item = itens.find((i) => !p[tipo].includes(i.id))
-    if (item) return { secao, id: item.id, nome: item.nome }
+    if (item) return { secao, id: item.id, nome: item.nome, endereco: secao === 'jogar' ? '#jogar' : `#${secao}/${item.id}` }
   }
   return null
 }

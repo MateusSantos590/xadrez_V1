@@ -4,7 +4,7 @@ import type { LicaoPeca } from '../dados/tipos'
 import { tocar } from '../estado/som'
 import { porQueEIlegal } from '../xadrez/explicar'
 import { PECAS, comArtigo, comVezDe, criarJogo, type Square } from '../xadrez/regras'
-import { Balao, Mesa } from './Mesa'
+import { Enunciado, Mesa, type Titulo } from './Mesa'
 import { Tabuleiro, type Seta } from './Tabuleiro'
 
 const restantes = (fen: string) =>
@@ -16,13 +16,13 @@ const restantes = (fen: string) =>
 /** Lição de uma peça: ela anda sozinha, sem resposta, até capturar todas as pretas. */
 export function Coleta({
   licao,
-  topo,
+  titulo,
   acoes,
   extra,
   onConcluir,
 }: {
   licao: LicaoPeca
-  topo: ReactNode
+  titulo: Titulo
   acoes: ReactNode
   /** Valor e conselho da peça: aparecem depois que a pessoa já a moveu. */
   extra?: ReactNode
@@ -46,19 +46,18 @@ export function Coleta({
 
   const ela = PECAS[licao.peca].feminino
   let fala = `Toque ${ela ? 'na' : 'no'} ${licao.nome.toLowerCase()}. As casas (os quadrados) que ${ela ? 'ela' : 'ele'} alcança vão acender.`
-  if (pronto) fala = licao.conclusao
-  else if (aviso) fala = aviso
-  else if (travado) fala = 'O peão passou direto e não volta. Recomece e procure a captura na diagonal.'
-  else if (selecionada) fala = 'Ponto é casa livre. Círculo é captura. Toque em uma delas para mover.'
+  if (selecionada) fala = 'Ponto é casa livre. Círculo é captura. Toque em uma delas para mover.'
   else if (fen !== licao.fen) fala = faltam === 1 ? 'Falta só uma peça preta!' : `Faltam ${faltam} peças pretas.`
+
+  const resposta = pronto
+    ? licao.conclusao
+    : aviso || (travado && 'O peão passou direto e não volta. Recomece e procure a captura na diagonal.')
 
   return (
     <Mesa
       topo={
-        <>
-          {topo}
-          <p className="mt-2 text-lg font-semibold text-texto">{licao.tarefa}</p>
-        </>
+        // O pedido não muda de tamanho: se mudasse, o tabuleiro pularia entre um toque e outro.
+        <Enunciado titulo={titulo}>{licao.tarefa}</Enunciado>
       }
       tabuleiro={
         <Tabuleiro
@@ -87,12 +86,9 @@ export function Coleta({
           }}
         />
       }
-      base={
-        <>
-          <Balao tom={pronto ? 'certo' : aviso || travado ? 'dica' : 'neutro'}>{fala}</Balao>
-          {extra}
-        </>
-      }
+      tom={pronto ? 'certo' : resposta ? 'dica' : 'neutro'}
+      resposta={resposta || fala}
+      extra={extra}
       acoes={
         <>
           {acoes}

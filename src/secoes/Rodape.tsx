@@ -1,23 +1,44 @@
-import { Marca } from '../componentes/Passeio'
+import { Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { apagarProgresso, resumo, useProgresso } from '../estado/progresso'
 
 export function Rodape() {
+  const { feitas } = resumo(useProgresso())
+  const [confirmar, setConfirmar] = useState(false)
   return (
     <footer className="faixa">
-      <div className="miolo grid gap-x-12 gap-y-6 text-base min-[56rem]:grid-cols-3">
+      <div className="miolo">
         <div>
-          <p className="flex items-center gap-2.5 font-titulo text-lg font-extrabold tracking-tight text-texto">
-            <Marca />
-            Xadrez Fácil
-          </p>
-          <p className="mt-3">Um site para quem nunca jogou aprender uma regra por vez e chegar à primeira partida completa.</p>
+          <p>Seu progresso e a partida ficam salvos só neste navegador. O site não usa cookies e não envia nada para ninguém.</p>
+          {confirmar ? (
+            <p className="confirmar">
+              <span>Apagar tudo? Não dá para voltar atrás.</span>
+              <button
+                type="button"
+                className="botao botao-perigo"
+                onClick={() => {
+                  apagarProgresso()
+                  setConfirmar(false)
+                }}
+              >
+                Sim, apagar
+              </button>
+              <button type="button" className="botao" onClick={() => setConfirmar(false)}>
+                Cancelar
+              </button>
+            </p>
+          ) : (
+            feitas > 0 && (
+              <button type="button" className="botao botao-liso" onClick={() => setConfirmar(true)}>
+                <Trash2 aria-hidden />
+                Apagar meu progresso
+              </button>
+            )
+          )}
         </div>
         <p>
-          Seu progresso e a partida em andamento ficam salvos só neste navegador. O site não usa cookies e não envia nada para
-          ninguém. Se você limpar os dados ou trocar de aparelho, começa de novo.
-        </p>
-        <p>
-          Créditos: regras conferidas pela biblioteca chess.js. Letras Montserrat e Inter, ícones Lucide e peças da fonte DejaVu
-          Sans, todos de uso livre.
+          Regras conferidas pela biblioteca chess.js. Letras Montserrat e Inter, ícones Lucide e peças da fonte DejaVu Sans, todos
+          de uso livre.
         </p>
       </div>
     </footer>

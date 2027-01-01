@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { CartaoGlossario } from './componentes/Texto'
-import { ABAS, useAba, type Aba } from './estado/aba'
+import { irAoTitulo, useLugar, type Aba } from './estado/aba'
 import { MENU } from './secoes/abas'
 import { Cabecalho } from './secoes/Cabecalho'
 import { Dicas } from './secoes/Dicas'
@@ -11,7 +11,8 @@ import { Licoes } from './secoes/Licoes'
 import { Pecas } from './secoes/Pecas'
 import { Rodape } from './secoes/Rodape'
 
-const TELAS: Record<Aba, ComponentType> = {
+/** A tarefa vem daqui, lida uma vez só: se cada tela lesse o endereço, a antiga tentaria abrir a tarefa da nova. */
+const TELAS: Record<Aba, ComponentType<{ tarefa: string | null }>> = {
   inicio: Inicio,
   jogar: Jogar,
   pecas: Pecas,
@@ -22,22 +23,25 @@ const TELAS: Record<Aba, ComponentType> = {
 const NOME_DO_SITE = document.title
 
 export function App() {
-  const aba = useAba()
+  const { aba, tarefa } = useLugar()
+  // Dentro de uma tarefa, menu e rodapé saem: ficam o tabuleiro, o pedido e o botão.
+  const foco = !!tarefa
   const principal = useRef<HTMLElement>(null)
-  // A tela é montada na primeira visita e depois só fica escondida: a partida continua viva ao trocar de aba.
-  const [visitadas, setVisitadas] = useState<Aba[]>([aba])
-  if (!visitadas.includes(aba)) setVisitadas([...visitadas, aba])
+  // A partida continua viva ao trocar de aba: depois da primeira visita, a tela dela só fica escondida.
+  const [jogou, setJogou] = useState(aba === 'jogar')
+  if (aba === 'jogar' && !jogou) setJogou(true)
 
-  const anterior = useRef(aba)
+  useLayoutEffect(() => void document.documentElement.toggleAttribute('data-foco', foco), [foco])
+
+  const anterior = useRef(aba + tarefa)
   useEffect(() => {
     document.title = aba === 'inicio' ? NOME_DO_SITE : `${MENU[aba].nome} | ${NOME_DO_SITE}`
-    if (anterior.current === aba) return
-    anterior.current = aba
-    window.scrollTo({ top: 0, behavior: 'instant' })
-    // Quem usa leitor de tela ou teclado continua a partir do título da tela nova.
-    document.getElementById(`t-${aba}`)?.focus({ preventScroll: true })
-  }, [aba])
+    if (anterior.current === aba + tarefa) return
+    anterior.current = aba + tarefa
+    irAoTitulo(aba)
+  }, [aba, tarefa])
 
+  const abertas: Aba[] = jogou && aba !== 'jogar' ? [aba, 'jogar'] : [aba]
   return (
     <>
       <a
@@ -50,18 +54,25 @@ export function App() {
       >
         Pular para o conteúdo
       </a>
-      <Cabecalho />
+      {!foco && <Cabecalho />}
       <main id="conteudo" ref={principal} tabIndex={-1} className="outline-none">
-        {ABAS.filter((id) => visitadas.includes(id)).map((id) => {
+        {abertas.map((id) => {
           const Tela = TELAS[id]
+          const emFoco = foco && id === aba
           return (
-            <section key={id} id={id} className="tela faixa" aria-labelledby={`t-${id}`} hidden={id !== aba}>
-              <Tela />
+            <section
+              key={id}
+              id={id}
+              className={`tela ${emFoco ? 'foco' : 'faixa'}`}
+              aria-labelledby={`t-${id}`}
+              hidden={id !== aba}
+            >
+              <Tela tarefa={id === aba ? tarefa : null} />
             </section>
           )
         })}
       </main>
-      <Rodape />
+      {!foco && <Rodape />}
       <CartaoGlossario />
     </>
   )

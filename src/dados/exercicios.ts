@@ -7,6 +7,10 @@ export type Tema = {
   nome: string
   /** Nome para o botão do tema, onde cabe pouca coisa. */
   curto: string
+  /** O golpe em uma linha, para quem nunca ouviu o nome. Aparece na lista de temas. */
+  frase: string
+  /** Os temas aparecem juntos por grupo, na ordem do arquivo. */
+  grupo: 'Para começar' | 'Xeque-mate' | 'Golpes para ganhar peças'
   /** O que o professor diz antes do primeiro lance: a ideia que os exercícios do tema treinam. */
   ideia: string
   exercicios: Exercicio[]
@@ -21,6 +25,8 @@ export const TEMAS: Tema[] = [
     id: 'capturas',
     nome: 'Capturas',
     curto: 'Capturas',
+    frase: 'Tire do tabuleiro uma peça que ficou sem proteção.',
+    grupo: 'Para começar',
     ideia: 'Toque em uma peça sua para ver aonde ela pode ir. Antes de capturar, veja se alguém protege o alvo.',
     exercicios: [
       {
@@ -91,6 +97,8 @@ export const TEMAS: Tema[] = [
     id: 'abertura',
     nome: 'Abertura',
     curto: 'Abertura',
+    frase: 'Os primeiros lances da partida: ocupar o centro e soltar as peças.',
+    grupo: 'Para começar',
     ideia: 'No começo da partida, ponha um peão no centro, tire cavalos e bispos de casa e proteja o rei.',
     exercicios: [
       {
@@ -195,6 +203,8 @@ export const TEMAS: Tema[] = [
     id: 'mate-1',
     nome: 'Xeque-mate em 1',
     curto: 'Mate em 1',
+    frase: 'Ache o lance que termina a partida.',
+    grupo: 'Xeque-mate',
     ideia:
       'Confira três coisas: o rei foge? Alguém entra na frente? Alguém captura quem ataca? Se as três respostas forem “não”, é mate.',
     exercicios: [
@@ -277,6 +287,8 @@ export const TEMAS: Tema[] = [
     id: 'mate-2',
     nome: 'Xeque-mate em 2',
     curto: 'Mate em 2',
+    frase: 'Dois lances seus até o rei ficar sem saída.',
+    grupo: 'Xeque-mate',
     ideia: 'São dois lances seus. Comece procurando um xeque, porque ele deixa poucas respostas ao adversário.',
     exercicios: [
       {
@@ -349,6 +361,8 @@ export const TEMAS: Tema[] = [
     id: 'duplo',
     nome: 'Ataque duplo',
     curto: 'Duplo',
+    frase: 'Uma peça sua ataca duas ao mesmo tempo.',
+    grupo: 'Golpes para ganhar peças',
     ideia: 'Um lance, dois alvos. O adversário só joga uma vez, então um dos alvos fica para você.',
     exercicios: [
       {
@@ -431,6 +445,8 @@ export const TEMAS: Tema[] = [
     id: 'triplo',
     nome: 'Ataque triplo',
     curto: 'Triplo',
+    frase: 'Uma peça sua ataca três ao mesmo tempo.',
+    grupo: 'Golpes para ganhar peças',
     ideia: 'Agora são três alvos com um lance só. Depois do ataque, capture o que vale mais.',
     exercicios: [
       {
@@ -507,6 +523,8 @@ export const TEMAS: Tema[] = [
     id: 'cravada',
     nome: 'Cravada',
     curto: 'Cravada',
+    frase: 'A peça não pode sair, porque atrás dela há outra que vale mais.',
+    grupo: 'Golpes para ganhar peças',
     ideia: 'Uma peça está cravada quando não pode sair do lugar: atrás dela há outra que vale mais.',
     exercicios: [
       {
@@ -574,6 +592,8 @@ export const TEMAS: Tema[] = [
     id: 'espeto',
     nome: 'Espeto',
     curto: 'Espeto',
+    frase: 'A peça que vale mais foge, e você captura a que estava atrás.',
+    grupo: 'Golpes para ganhar peças',
     ideia: 'Parece a cravada ao contrário: a peça que vale mais está na frente. Ela foge, e você captura a de trás.',
     exercicios: [
       {

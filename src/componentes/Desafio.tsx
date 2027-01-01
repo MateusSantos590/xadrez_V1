@@ -4,21 +4,19 @@ import type { Desafio as Dados } from '../dados/tipos'
 import { tocar } from '../estado/som'
 import { avisoDePerda, porQueEIlegal, porQueNaoEMate } from '../xadrez/explicar'
 import { criarJogo, type Move, type Square } from '../xadrez/regras'
-import { Balao, Mesa, type Tom } from './Mesa'
-import { Peca } from './Peca'
+import { Enunciado, Mesa, type Titulo, type Tom } from './Mesa'
 import { Tabuleiro, type Marca, type Seta } from './Tabuleiro'
 import { Texto } from './Texto'
 
 type Fase = 'preparo' | 'jogando' | 'espera' | 'certo' | 'solucao'
 type Props = {
   desafio: Dados
-  /** Título e texto acima do enunciado. */
-  topo: ReactNode
-  /** O que o professor diz antes do primeiro lance. */
-  fala?: string
+  titulo: Titulo
+  /** Conselho para antes do primeiro lance. */
+  lembrete?: string
   /** O botão de seguir em frente, ou o de pular enquanto não há o que seguir. */
   acoes?: ReactNode
-  /** Regras e conselhos que podem esperar: aparecem embaixo da fala do professor. */
+  /** Regras e conselhos que podem esperar: aparecem embaixo do resultado. */
   extra?: ReactNode
   /** `limpo` é falso se o aluno errou ou pediu dica no caminho. */
   onResolvido?: (limpo: boolean) => void
@@ -41,13 +39,13 @@ const executar = (fen: string, lance: string) => {
  * aumenta a ajuda aos poucos: a peça, depois a casa, depois a solução.
  * Use com key={desafio.id} para recomeçar ao trocar de desafio.
  */
-export function Desafio({ desafio, topo, fala = COMO_JOGAR, acoes, extra, onResolvido }: Props) {
+export function Desafio({ desafio, titulo, lembrete = COMO_JOGAR, acoes, extra, onResolvido }: Props) {
   const inicial = () => ({
     fen: desafio.fen,
     etapa: 0,
     fase: (desafio.preparo ? 'preparo' : 'jogando') as Fase,
     ajuda: 0,
-    fala: null as { tom: Tom; texto: string } | null,
+    fala: null as { tom: Tom; texto: string; palavra?: string } | null,
     marcas: {} as Partial<Record<Square, Marca>>,
     ultimo: null as Seta | null,
   })
@@ -80,7 +78,13 @@ export function Desafio({ desafio, topo, fala = COMO_JOGAR, acoes, extra, onReso
   function mostrarSolucao(fen: string, etapa: number) {
     const passos = desafio.solucao.slice(etapa)
     let atual = fen
-    mudar({ fen, fase: 'solucao', marcas: {}, ultimo: null, fala: { tom: 'dica', texto: 'Veja como se faz…' } })
+    mudar({
+      fen,
+      fase: 'solucao',
+      marcas: {},
+      ultimo: null,
+      fala: { tom: 'dica', palavra: 'Solução', texto: 'Veja como se faz…' },
+    })
     passos.forEach((passo, i) =>
       depoisDe(700 * (i + 1), () => {
         const l = executar(atual, passo)
@@ -90,7 +94,7 @@ export function Desafio({ desafio, topo, fala = COMO_JOGAR, acoes, extra, onReso
           ultimo: { de: l.from, para: l.to },
           ...(i === passos.length - 1 && {
             marcas: { [l.to]: 'certo' },
-            fala: { tom: 'dica', texto: `Esta é a solução. ${desafio.acerto} Agora repita você!` },
+            fala: { tom: 'dica', palavra: 'Solução', texto: `${desafio.acerto} Agora repita você!` },
           }),
         })
       }),
@@ -178,21 +182,11 @@ export function Desafio({ desafio, topo, fala = COMO_JOGAR, acoes, extra, onReso
   return (
     <Mesa
       topo={
-        <>
-          {topo}
+        <Enunciado titulo={titulo}>
           {/* Jogar de brancas é o normal por aqui. Só a exceção precisa de aviso. */}
-          {aluno === 'b' && (
-            <p className="mt-3 flex items-center gap-2.5 font-titulo font-bold text-texto">
-              <span className="grid size-8 place-items-center rounded-md bg-creme text-2xl">
-                <Peca tipo="k" cor="b" />
-              </span>
-              Você joga com as pretas
-            </p>
-          )}
-          <p className="mt-3 text-lg font-medium">
-            <Texto>{enunciado}</Texto>
-          </p>
-        </>
+          {aluno === 'b' && <span className="pretas">Você joga com as pretas.</span>}
+          <Texto>{enunciado}</Texto>
+        </Enunciado>
       }
       tabuleiro={
         <Tabuleiro
@@ -207,20 +201,11 @@ export function Desafio({ desafio, topo, fala = COMO_JOGAR, acoes, extra, onReso
           onIlegal={(a, b) => mudar({ fala: { tom: 'dica', texto: porQueEIlegal(e.fen, a, b) } })}
         />
       }
-      base={
-        <>
-          <Balao tom={e.fala?.tom}>
-            {e.fala ? (
-              <Texto>{e.fala.texto}</Texto>
-            ) : e.fase === 'preparo' ? (
-              'Toque no botão abaixo quando estiver pronto.'
-            ) : (
-              fala
-            )}
-          </Balao>
-          {extra}
-        </>
-      }
+      tom={e.fala?.tom}
+      palavra={e.fala?.palavra}
+      resposta={e.fala?.texto}
+      lembrete={e.fase === 'preparo' ? null : lembrete}
+      extra={extra}
       acoes={
         <>
           {e.fase === 'preparo' && (

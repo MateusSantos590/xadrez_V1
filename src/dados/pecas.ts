@@ -80,6 +80,7 @@ export const ESPECIAIS: LicaoEspecial[] = [
     id: 'roque',
     peca: 'k',
     nome: 'Roque',
+    resumo: 'O rei e a torre se movem juntos.',
     frases: [
       'O roque protege o rei em um único lance. É a única vez em que você move duas peças juntas.',
       'O rei anda duas casas em direção a uma torre, e a torre pula para o outro lado dele.',
@@ -102,6 +103,7 @@ export const ESPECIAIS: LicaoEspecial[] = [
     id: 'promocao',
     peca: 'q',
     nome: 'Promoção',
+    resumo: 'O peão que chega ao fim vira outra peça.',
     frases: [
       'Um peão que chega à última linha não fica lá como peão. Ele é promovido, ou seja, vira outra peça.',
       'Você escolhe: dama, torre, bispo ou cavalo. Quase sempre a melhor escolha é a dama, a peça mais forte.',
@@ -127,6 +129,7 @@ export const ESPECIAIS: LicaoEspecial[] = [
     id: 'en-passant',
     peca: 'p',
     nome: 'En passant',
+    resumo: 'Um peão captura o outro de passagem.',
     frases: [
       'En passant é francês para “de passagem”.',
       'Quando um peão adversário anda duas casas e para bem ao lado do seu, você pode capturá-lo como se ele tivesse andado só uma.',

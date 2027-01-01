@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { DICAS } from '../src/dados/dicas'
 import { PASSEIO } from '../src/dados/passeio'
+import { PARTIDA, REVISAO, lerEndereco } from '../src/estado/aba'
 import { validarPartida } from '../src/estado/partida'
 import {
   agendar,
@@ -197,6 +199,36 @@ describe('avisos do professor no nível fácil', () => {
     expect(avisoDoProfessor(j, l)).toBeNull()
     const k = criarJogo('4k3/7p/2n5/1B6/3Q4/8/8/4K3 b - - 0 1')
     expect(avisoDoProfessor(k, k.move('h6'))).toBeNull()
+  })
+})
+
+describe('endereços', () => {
+  it('a aba sozinha abre a lista, e com um id abre a tarefa', () => {
+    expect(lerEndereco('')).toEqual({ aba: 'inicio', tarefa: null })
+    expect(lerEndereco('#pecas')).toEqual({ aba: 'pecas', tarefa: null })
+    expect(lerEndereco('#pecas/rei')).toEqual({ aba: 'pecas', tarefa: 'rei' })
+    expect(lerEndereco(REVISAO)).toEqual({ aba: 'exercicios', tarefa: 'revisao' })
+    expect(lerEndereco(PARTIDA)).toEqual({ aba: 'jogar', tarefa: 'partida' })
+  })
+  it('endereço inventado não quebra: volta para a lista ou para o início', () => {
+    expect(lerEndereco('#nada')).toEqual({ aba: 'inicio', tarefa: null })
+    expect(lerEndereco('#pecas/mate')).toEqual({ aba: 'pecas', tarefa: null })
+    expect(lerEndereco('#constructor/prototype')).toEqual({ aba: 'inicio', tarefa: null })
+  })
+  it('o próximo passo sempre aponta para uma tela que existe', () => {
+    let p = interpretar({})
+    for (let a = proximaAtividade(p); a; a = proximaAtividade(p)) {
+      const lugar = lerEndereco(a.endereco)
+      expect(lugar).toEqual({ aba: a.secao, tarefa: a.secao === 'jogar' ? null : a.id })
+      const tipo = a.secao === 'jogar' ? 'jogos' : a.secao
+      p = { ...p, [tipo]: [...p[tipo], a.id] }
+    }
+  })
+  it('cada dica leva a um treino que existe', () => {
+    for (const d of DICAS) {
+      const { aba, tarefa } = lerEndereco(d.treino.endereco)
+      expect(d.treino.endereco).toBe(`#${aba}${tarefa ? `/${tarefa}` : ''}`)
+    }
   })
 })
 

@@ -1,101 +1,117 @@
-import { ArrowRight, Check } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { ArrowRight } from 'lucide-react'
+import { Cartao } from '../componentes/Cartao'
 import { Coleta } from '../componentes/Coleta'
 import { Desafio } from '../componentes/Desafio'
-import { Cabeca, voltarAoTitulo } from '../componentes/Mesa'
+import { Andamento, BarraFoco } from '../componentes/Foco'
+import { Cabeca, type Titulo } from '../componentes/Mesa'
 import { Peca } from '../componentes/Peca'
 import { ProximoPasso } from '../componentes/ProximoPasso'
+import { Alcance } from '../componentes/Quadro'
 import { Texto } from '../componentes/Texto'
 import { ESPECIAIS, PECAS_LICOES } from '../dados/pecas'
-import { useAoAbrir } from '../estado/aba'
+import { trocarTarefa } from '../estado/aba'
 import { concluir, proximaAtividade, useProgresso } from '../estado/progresso'
 import { maiuscula } from '../xadrez/regras'
-import { MENU } from './abas'
 
 const TODAS = [...PECAS_LICOES, ...ESPECIAIS]
 /** Quantos parágrafos de um lance especial são lidos antes de tentar. */
 const ANTES = 2
+const regraDe = (frase: string) => maiuscula(frase.split(': ')[1])
 
-export function Pecas() {
+export function Pecas({ tarefa }: { tarefa: string | null }) {
+  return tarefa ? <LicaoDePeca key={tarefa} id={tarefa} /> : <ListaDePecas />
+}
+
+/** As seis peças, com o desenho de como cada uma anda. Serve para aprender e para consultar depois. */
+function ListaDePecas() {
+  const { pecas: feitas } = useProgresso()
+  const daVez = TODAS.find((l) => !feitas.includes(l.id))?.id
+  const estado = (id: string) => ({
+    endereco: `#pecas/${id}`,
+    feita: feitas.includes(id),
+    atual: id === daVez && (feitas.length ? 'Continuar' : 'Começar'),
+  })
+  return (
+    <div className="miolo">
+      <Cabeca
+        id="t-pecas"
+        titulo="As peças"
+        placar={{ feitas: feitas.length, total: TODAS.length, texto: 'aprendidas', rotulo: 'Peças e lances aprendidos' }}
+      >
+        Cada desenho mostra aonde a peça pode ir. Toque em uma para treinar no tabuleiro.
+      </Cabeca>
+      <ul className="cartoes" data-colunas="3">
+        {PECAS_LICOES.map((l) => (
+          <li key={l.id}>
+            <Cartao
+              {...estado(l.id)}
+              figura={<Alcance peca={l.peca} />}
+              nome={l.nome}
+              texto={regraDe(l.frase)}
+              detalhe={l.valor}
+            />
+          </li>
+        ))}
+      </ul>
+      <h2 className="grupo">Três lances especiais</h2>
+      <p className="sob-grupo">Fogem da regra de cada peça. Deixe para depois das lições.</p>
+      <ul className="cartoes" data-colunas="3">
+        {ESPECIAIS.map((l) => (
+          <li key={l.id}>
+            <Cartao
+              {...estado(l.id)}
+              figura={
+                <span className="ladrilho">
+                  <Peca tipo={l.peca} cor="w" />
+                </span>
+              }
+              nome={l.nome}
+              texto={l.resumo}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function LicaoDePeca({ id }: { id: string }) {
   const progresso = useProgresso()
   const { pecas: feitas } = progresso
-  const [ativa, setAtiva] = useState(() => (TODAS.find((l) => !feitas.includes(l.id)) ?? TODAS[0]).id)
-  const titulo = useRef<HTMLHeadingElement>(null)
-  const licao = TODAS.find((l) => l.id === ativa)!
-  const feita = feitas.includes(ativa)
+  const licao = TODAS.find((l) => l.id === id)!
+  const feita = feitas.includes(id)
   // A próxima por fazer do mesmo grupo. Acabou o grupo, o caminho segue em outra tela.
-  const grupo: readonly { id: string; nome: string }[] = 'fen' in licao ? PECAS_LICOES : ESPECIAIS
-  const i = grupo.findIndex((l) => l.id === ativa)
+  const daPeca = 'fen' in licao
+  const grupo: readonly { id: string; nome: string }[] = daPeca ? PECAS_LICOES : ESPECIAIS
+  const i = grupo.findIndex((l) => l.id === id)
   const adiante = proximaAtividade(progresso)
   const proxima = [...grupo.slice(i + 1), ...grupo.slice(0, i)].find((l) => !feitas.includes(l.id))
+  const ir = (outra: string) => trocarTarefa(`#pecas/${outra}`)
 
-  // Quem volta para a aba com a peça já aprendida encontra a próxima por aprender.
-  useAoAbrir('pecas', () => {
-    const falta = TODAS.find((l) => !feitas.includes(l.id))
-    if (falta && feitas.includes(ativa)) setAtiva(falta.id)
-  })
-
-  const abrir = (id: string) => {
-    setAtiva(id)
-    requestAnimationFrame(() => voltarAoTitulo(titulo.current))
+  const titulo: Titulo = {
+    aba: 'pecas',
+    nome: licao.nome,
+    regra: 'frase' in licao ? regraDe(licao.frase) : undefined,
+    figura: (
+      <span className="ladrilho">
+        <Peca tipo={licao.peca} cor="w" />
+      </span>
+    ),
+    texto:
+      'frases' in licao &&
+      licao.frases.slice(0, ANTES).map((f) => (
+        <p key={f}>
+          <Texto>{f}</Texto>
+        </p>
+      )),
   }
-
-  const ficha = (l: (typeof TODAS)[number]) => {
-    const feita = feitas.includes(l.id)
-    return (
-      <li key={l.id} className="min-w-0">
-        <button
-          type="button"
-          onClick={() => abrir(l.id)}
-          aria-current={l.id === ativa ? 'true' : undefined}
-          className="relative flex min-h-14 w-full flex-col items-center rounded-item px-0.5 pt-1.5 pb-2 bg-fundo-escuro font-titulo text-[0.9375rem] leading-tight font-bold whitespace-nowrap max-sm:text-[0.75rem] text-texto transition-colors hover:bg-painel aria-[current]:bg-painel aria-[current]:shadow-[inset_0_0_0_3px_var(--color-verde)]"
-        >
-          <span className="text-[3rem] max-sm:text-[2.3rem]">
-            <Peca tipo={l.peca} cor="w" />
-          </span>
-          {l.nome}
-          <span className="sr-only">{feita ? ' Concluída' : ' A fazer'}</span>
-          {feita && (
-            <span className="absolute top-1 right-1 grid size-6 max-sm:size-4 place-items-center rounded-full bg-verde text-verde-tinta">
-              <Check aria-hidden className="size-4 max-sm:size-3" strokeWidth={3} />
-            </span>
-          )}
-        </button>
-      </li>
-    )
-  }
-
-  const cabeca = (
-    <>
-      <div className="flex items-center gap-5">
-        <span className="shrink-0 rounded-item bg-casa p-1.5 text-[4rem] max-sm:hidden">
-          <Peca tipo={licao.peca} cor="w" />
-        </span>
-        <div className="min-w-0">
-          <h2 ref={titulo} tabIndex={-1} className="scroll-mt-4 outline-none">
-            {licao.nome}
-          </h2>
-          {'frase' in licao && <p className="mt-1 text-lg leading-snug">{maiuscula(licao.frase.split(': ')[1])}</p>}
-        </div>
-      </div>
-      {'frases' in licao &&
-        licao.frases.slice(0, ANTES).map((f) => (
-          <p key={f} className="mt-3">
-            <Texto>{f}</Texto>
-          </p>
-        ))}
-    </>
-  )
   // Primeiro a pessoa joga. Quanto a peça vale e os conselhos vêm depois, quando já têm onde se apoiar.
   const extra = feita && (
-    <div className="grid gap-2 empty:hidden">
+    <div className="depois">
       {'frase' in licao ? (
-        <>
-          <p>
-            <strong className="text-texto">{licao.valor}.</strong> {licao.explicacaoValor}
-          </p>
-          <p>{licao.dica}</p>
-        </>
+        <p>
+          <strong>{licao.valor}.</strong> {licao.explicacaoValor} {licao.dica}
+        </p>
       ) : (
         licao.frases.slice(ANTES).map((f) => <p key={f}>{f}</p>)
       )}
@@ -103,59 +119,39 @@ export function Pecas() {
   )
   const acoes = !feita ? (
     proxima && (
-      <button type="button" className="botao botao-liso" onClick={() => abrir(proxima.id)}>
+      <button type="button" className="botao botao-liso" onClick={() => ir(proxima.id)}>
         Pular
       </button>
     )
-  ) : proxima ? (
-    <button type="button" className="botao botao-verde" onClick={() => abrir(proxima.id)}>
-      Próxima: {proxima.nome}
-      <ArrowRight aria-hidden />
-    </button>
-  ) : adiante?.secao === 'pecas' ? (
-    <button type="button" className="botao botao-verde" onClick={() => abrir(adiante.id)}>
-      Próximo passo: {adiante.nome}
+  ) : proxima || adiante?.secao === 'pecas' ? (
+    <button type="button" className="botao botao-verde" onClick={() => ir((proxima ?? adiante)!.id)}>
+      Próxima: {(proxima ?? adiante)!.nome}
       <ArrowRight aria-hidden />
     </button>
   ) : (
     <ProximoPasso />
   )
+  const comum = { titulo, acoes, extra }
+  const pronto = () => concluir('pecas', id)
 
   return (
-    <div className="miolo">
-      <Cabeca
-        id="t-pecas"
-        icone={MENU.pecas.icone}
-        titulo="As peças"
-        placar={{ feitas: feitas.length, total: TODAS.length, texto: 'aprendidas', rotulo: 'Peças e lances aprendidos' }}
-      />
-      <ul aria-label="As seis peças" className="mb-4 grid grid-cols-6 gap-1 sm:gap-2">
-        {PECAS_LICOES.map(ficha)}
-      </ul>
+    <>
+      <BarraFoco aba="pecas">
+        <Andamento
+          texto={`${daPeca ? 'Peça' : 'Lance especial'} ${i + 1} de ${grupo.length}`}
+          partes={grupo.map((l) => ({
+            nome: l.nome,
+            feita: feitas.includes(l.id),
+            atual: l.id === id,
+            endereco: `#pecas/${l.id}`,
+          }))}
+        />
+      </BarraFoco>
       {'fen' in licao ? (
-        <Coleta
-          key={licao.id}
-          licao={licao}
-          topo={cabeca}
-          acoes={acoes}
-          extra={extra}
-          onConcluir={() => concluir('pecas', licao.id)}
-        />
+        <Coleta licao={licao} {...comum} onConcluir={pronto} />
       ) : (
-        <Desafio
-          key={licao.id}
-          desafio={licao.desafio}
-          topo={cabeca}
-          acoes={acoes}
-          extra={extra}
-          onResolvido={() => concluir('pecas', licao.id)}
-        />
+        <Desafio desafio={licao.desafio} {...comum} onResolvido={pronto} />
       )}
-      <h2 className="maior mt-[clamp(2rem,4vw,3rem)]">Três lances especiais</h2>
-      <p className="mt-2 mb-4 max-w-[60ch]">
-        Deixe para depois das seis peças e das lições. São lances que fogem da regra de cada peça.
-      </p>
-      <ul className="grid max-w-xl grid-cols-3 gap-1.5 sm:gap-2">{ESPECIAIS.map(ficha)}</ul>
-    </div>
+    </>
   )
 }

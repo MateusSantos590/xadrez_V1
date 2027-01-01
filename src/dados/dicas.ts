@@ -8,6 +8,8 @@ type Dica = {
   fen: string
   setas?: { de: Square; para: Square }[]
   marcas?: Square[]
+  /** Onde treinar a ideia: o endereço e o nome da atividade. */
+  treino: { endereco: string; nome: string }
 }
 
 export const DICAS: Dica[] = [
@@ -17,6 +19,7 @@ export const DICAS: Dica[] = [
     exemplo: 'Comece com o peão em e4 ou d4.',
     fen: 'rnbqkbnr/pppppppp/8/8/3PP3/8/PPP2PPP/RNBQKBNR w KQkq - 0 1',
     marcas: ['d4', 'e4', 'd5', 'e5'],
+    treino: { endereco: '#exercicios/abertura-centro', nome: 'Exercícios de abertura' },
   },
   {
     titulo: 'Não mova a mesma peça duas vezes na abertura',
@@ -24,6 +27,7 @@ export const DICAS: Dica[] = [
     exemplo: 'Com cavalo em f3, bispo em c4 e roque, em três lances você já tem três peças em jogo.',
     fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3',
     setas: [{ de: 'g1', para: 'f3' }, { de: 'f1', para: 'c4' }],
+    treino: { endereco: '#licoes/aberturas', nome: 'Lição de aberturas' },
   },
   {
     titulo: 'Roque cedo, sempre',
@@ -31,6 +35,7 @@ export const DICAS: Dica[] = [
     exemplo: 'Tire o cavalo e o bispo do caminho e leve o rei para g1.',
     fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 5 4',
     marcas: ['g1', 'f1'],
+    treino: { endereco: '#licoes/roque', nome: 'Lição do roque' },
   },
   {
     titulo: 'Antes de mover, pergunte: o que meu adversário pode capturar?',
@@ -39,6 +44,7 @@ export const DICAS: Dica[] = [
     fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3',
     setas: [{ de: 'c6', para: 'e5' }],
     marcas: ['e5'],
+    treino: { endereco: '#exercicios/peao-captura', nome: 'Exercícios de captura' },
   },
   {
     titulo: 'Peões passados valem ouro no final',
@@ -46,6 +52,7 @@ export const DICAS: Dica[] = [
     exemplo: 'O peão em b6 está a dois passos de virar dama.',
     fen: '8/8/1P3k2/8/6p1/6P1/5K2/8 w - - 0 1',
     setas: [{ de: 'b6', para: 'b8' }],
+    treino: { endereco: '#pecas/promocao', nome: 'Lição da promoção' },
   },
   {
     titulo: 'Troque quando estiver ganhando material',
@@ -53,5 +60,6 @@ export const DICAS: Dica[] = [
     exemplo: 'Aqui você tem uma torre a mais. Troque as damas e vença com calma.',
     fen: '4k3/3q1ppp/8/8/8/8/3Q1PPP/5RK1 w - - 0 1',
     setas: [{ de: 'd2', para: 'd7' }],
+    treino: { endereco: '#jogar', nome: 'Partida contra o computador' },
   },
 ]

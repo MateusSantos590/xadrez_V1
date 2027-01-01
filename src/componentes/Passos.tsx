@@ -3,13 +3,13 @@ import { useMemo, useState, type ReactNode } from 'react'
 import type { Passo } from '../dados/tipos'
 import { tocar } from '../estado/som'
 import { criarJogo, sanPt, type Square } from '../xadrez/regras'
-import { Balao, Mesa } from './Mesa'
+import { Enunciado, Mesa, type Titulo } from './Mesa'
 import { Tabuleiro, type Marca } from './Tabuleiro'
 import { Texto } from './Texto'
 
 type Props<T extends Passo['tipo']> = {
   passo: Extract<Passo, { tipo: T }>
-  topo: ReactNode
+  titulo: Titulo
   acoes: ReactNode
   onFeito: () => void
 }
@@ -17,7 +17,7 @@ type Props<T extends Passo['tipo']> = {
 const marcar = (casas: Square[] = [], marca: Marca) => Object.fromEntries(casas.map((c) => [c, marca]))
 
 /** "Toque na casa certa": coordenadas e perguntas sobre uma posição. */
-export function PassoCasa({ passo, topo, acoes, onFeito }: Props<'casa'>) {
+export function PassoCasa({ passo, titulo, acoes, onFeito }: Props<'casa'>) {
   const [tocada, setTocada] = useState<Square | null>(null)
   const [erros, setErros] = useState(0)
   const certo = !!tocada && passo.aceitas.includes(tocada)
@@ -26,12 +26,9 @@ export function PassoCasa({ passo, topo, acoes, onFeito }: Props<'casa'>) {
   return (
     <Mesa
       topo={
-        <>
-          {topo}
-          <p className="mt-3 text-lg font-medium">
-            <Texto>{passo.instrucao}</Texto>
-          </p>
-        </>
+        <Enunciado titulo={titulo}>
+          <Texto>{passo.instrucao}</Texto>
+        </Enunciado>
       }
       tabuleiro={
         <Tabuleiro
@@ -48,16 +45,13 @@ export function PassoCasa({ passo, topo, acoes, onFeito }: Props<'casa'>) {
           }}
         />
       }
-      base={
-        <>
-          <Balao tom={!tocada ? 'neutro' : certo ? 'certo' : 'erro'}>
-            {!tocada
-              ? 'Toque direto no tabuleiro.'
-              : certo
-                ? passo.acerto
-                : `Você tocou em ${tocada}. ${passo.erro}${erros >= 2 ? ' A resposta está piscando no tabuleiro.' : ''}`}
-          </Balao>
-        </>
+      tom={!tocada ? 'neutro' : certo ? 'certo' : 'erro'}
+      resposta={
+        !tocada
+          ? null
+          : certo
+            ? passo.acerto
+            : `Você tocou em ${tocada}. ${passo.erro}${erros >= 2 ? ' A resposta está piscando no tabuleiro.' : ''}`
       }
       acoes={acoes}
     />
@@ -65,7 +59,7 @@ export function PassoCasa({ passo, topo, acoes, onFeito }: Props<'casa'>) {
 }
 
 /** Abertura lance a lance, com a intenção de cada lance. */
-export function PassoSequencia({ passo, topo, acoes, onFeito }: Props<'sequencia'>) {
+export function PassoSequencia({ passo, titulo, acoes, onFeito }: Props<'sequencia'>) {
   const [n, setN] = useState(0)
   const posicoes = useMemo(() => {
     const jogo = criarJogo()
@@ -84,7 +78,7 @@ export function PassoSequencia({ passo, topo, acoes, onFeito }: Props<'sequencia
   const atual = passo.lances[n - 1]
   return (
     <Mesa
-      topo={topo}
+      topo={<Enunciado titulo={titulo} />}
       tabuleiro={
         <Tabuleiro
           fen={posicoes[n].fen}
@@ -93,36 +87,34 @@ export function PassoSequencia({ passo, topo, acoes, onFeito }: Props<'sequencia
           setas={posicoes[n].ultimo ? [posicoes[n].ultimo!] : []}
         />
       }
-      base={
-        <>
-          <Balao tom={n === total ? 'certo' : 'neutro'}>
-            {atual ? (
-              <>
-                <strong>
-                  {sanPt(atual.san)} ({n % 2 ? 'brancas' : 'pretas'}):
-                </strong>{' '}
-                {atual.texto}
-              </>
-            ) : (
-              'Esta é a posição inicial. Toque em “Próximo lance” e acompanhe a ideia de cada um.'
-            )}
-          </Balao>
-          <ol className="flex flex-wrap gap-1.5" aria-label="Lances da abertura">
-            {passo.lances.map((l, i) => (
-              <li key={i}>
-                <button
-                  type="button"
-                  className="min-h-11 rounded-item bg-(--sutil) px-3 font-medium text-texto tabular-nums hover:bg-(--sutil-forte) aria-[current]:bg-creme-claro aria-[current]:text-tinta"
-                  aria-current={i === n - 1 ? 'step' : undefined}
-                  onClick={() => ir(i + 1)}
-                >
-                  {numero(i)}
-                  {sanPt(l.san)}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </>
+      resposta={
+        atual ? (
+          <p className="lance-comentado">
+            <strong>
+              {sanPt(atual.san)} ({n % 2 ? 'brancas' : 'pretas'}):
+            </strong>{' '}
+            {atual.texto}
+          </p>
+        ) : (
+          <p className="lance-comentado">Esta é a posição inicial. Toque em “Próximo lance” e acompanhe a ideia de cada um.</p>
+        )
+      }
+      extra={
+        <ol className="lista-de-lances" aria-label="Lances da abertura">
+          {passo.lances.map((l, i) => (
+            <li key={i}>
+              <button
+                type="button"
+                className="min-h-11 rounded-item bg-(--sutil) px-3 font-medium text-texto tabular-nums hover:bg-(--sutil-forte) aria-[current]:bg-creme-claro aria-[current]:text-tinta"
+                aria-current={i === n - 1 ? 'step' : undefined}
+                onClick={() => ir(i + 1)}
+              >
+                {numero(i)}
+                {sanPt(l.san)}
+              </button>
+            </li>
+          ))}
+        </ol>
       }
       acoes={
         <>

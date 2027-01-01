@@ -20,7 +20,8 @@ import { Balao, Cabeca } from '../componentes/Mesa'
 import { Peca } from '../componentes/Peca'
 import { Retrato, type Personagem } from '../componentes/Retrato'
 import { Tabuleiro, type Selo, type Seta } from '../componentes/Tabuleiro'
-import { useAba } from '../estado/aba'
+import { BarraFoco } from '../componentes/Foco'
+import { PARTIDA } from '../estado/aba'
 import { Termo } from '../componentes/Texto'
 import { lerPartida, salvarPartida, usePartida } from '../estado/partida'
 import { concluir } from '../estado/progresso'
@@ -42,7 +43,6 @@ import {
   type Move,
   type Square,
 } from '../xadrez/regras'
-import { MENU } from './abas'
 
 const NIVEIS: Record<Nivel, { nome: string; nivel: string; texto: string }> = {
   facil: {
@@ -97,13 +97,13 @@ function textoDoFim(fim: Fim, humano: Color, historico: Move[]): { titulo: strin
 
 function Lado({ quem, capturas, cor, saldo }: { quem: Personagem; capturas: Move['piece'][]; cor: Color; saldo: number }) {
   return (
-    <div className="flex min-h-14 items-center gap-3 py-2 max-sm:px-3">
+    <div className="lado" data-quem={quem === 'voce' ? 'voce' : 'computador'}>
       <Retrato quem={quem} className="size-10" />
       <div className="min-w-0">
         <p className="leading-tight text-texto">
           <span className="font-titulo font-bold">{quem === 'facil' || quem === 'medio' ? NIVEIS[quem].nome : 'Você'}</span>
           {(quem === 'facil' || quem === 'medio') && (
-            <span className="ml-2 text-base text-texto-fraco">nível {NIVEIS[quem].nivel.toLowerCase()}</span>
+            <span className="nivel ml-2 text-base text-texto-fraco">nível {NIVEIS[quem].nivel.toLowerCase()}</span>
           )}
         </p>
         <p className={`capturas flex items-center text-[1.3rem] ${capturas.length || saldo > 0 ? 'mt-1' : ''}`}>
@@ -146,13 +146,17 @@ function Vantagem({ fen, virado }: { fen: string; virado: boolean }) {
   )
 }
 
-export function Jogar() {
+/** Duas telas: #jogar escolhe o adversário e #jogar/partida é o tabuleiro em modo foco. */
+export function Jogar({ tarefa }: { tarefa: string | null }) {
+  const jogando = tarefa === 'partida'
+  const irAPartida = () => {
+    if (!jogando) location.hash = PARTIDA
+  }
   const [salva] = useState(lerPartida)
   const [retomada, setRetomada] = useState(!!salva)
   const [humano, setHumano] = useState<Color>(salva?.humano ?? 'w')
   const [nivel, setNivel] = useState<Nivel>(salva?.nivel ?? 'facil')
-  const [aba, setAba] = useState<'nova' | 'partida'>(salva ? 'partida' : 'nova')
-  /** O que está marcado na aba "Nova partida". Só vale quando a partida começa. */
+  /** O que está marcado na tela de escolha. Só vale quando a partida começa. */
   const [escolha, setEscolha] = useState<{ cor: Color; nivel: Nivel }>({ cor: humano, nivel })
   const [virado, setVirado] = useState(humano === 'b')
   const [dica, setDica] = useState<Dica>(null)
@@ -162,7 +166,8 @@ export function Jogar() {
   /** Lance antigo que o aluno está olhando (quantos meios-lances já tinham sido jogados). */
   const [vista, setVista] = useState<number | null>(null)
   const [comecou, setComecou] = useState(!!salva)
-  const p = usePartida(humano, nivel, FEN_INICIAL, salva?.lances, aba === 'nova' && !comecou)
+  if (jogando && !comecou) setComecou(true)
+  const p = usePartida(humano, nivel, FEN_INICIAL, salva?.lances, !comecou)
   const total = p.historico.length
 
   useEffect(() => {
@@ -187,8 +192,8 @@ export function Jogar() {
     setHumano(cor)
     setNivel(nivel)
     setVirado(cor === 'b')
-    setAba('partida')
     if (total) p.nova()
+    irAPartida()
   }
   const escolher = (nova: Partial<typeof escolha>) => {
     const e = { ...escolha, ...nova }
@@ -213,7 +218,6 @@ export function Jogar() {
   }
   const rever = () => {
     const aqui = p.fen
-    setAba('partida')
     setFimFechado(true)
     setVista(null)
     setRevisao(0)
@@ -254,13 +258,12 @@ export function Jogar() {
   const anterior = p.historico[n - 1] as Move | undefined
   const destacado = momento ? n : n - 1
 
-  const aberta = useAba() === 'jogar'
   const lista = useRef<HTMLOListElement>(null)
   useEffect(() => {
     // A lista acompanha o lance que está no tabuleiro. Escondida, ela perde a rolagem; por isso refaz ao reabrir.
     const atual = lista.current?.querySelector<HTMLElement>('[aria-current]')
     if (atual) lista.current!.scrollTop = atual.offsetTop - lista.current!.clientHeight / 2
-  }, [destacado, total, aberta, fimFechado])
+  }, [destacado, total, jogando, fimFechado])
 
   const { capturas, saldoBrancas } = placar(p.historico.slice(0, n), criarJogo(fen))
   const computador = humano === 'w' ? 'b' : 'w'
@@ -332,16 +335,6 @@ export function Jogar() {
     if (dica) return <Balao tom="dica">{dica.texto}</Balao>
     if (aviso) return <Balao tom="dica">{aviso}</Balao>
     if (p.pensando) return <Balao>O computador está pensando…</Balao>
-    if (aba === 'nova')
-      return (
-        <Balao>
-          {comecou
-            ? 'Sua partida fica guardada até você começar outra.'
-            : escolha.cor === 'w'
-              ? 'Pode começar: toque em uma peça branca. Se travar, eu dou uma dica.'
-              : 'As brancas sempre começam. Toque no botão verde e o computador faz o primeiro lance.'}
-        </Balao>
-      )
     return (
       <Balao tom={alerta ? 'dica' : 'neutro'}>
         {!alerta && <strong>{retomada ? 'Sua partida continua de onde parou.' : 'Sua vez.'} </strong>}
@@ -436,13 +429,18 @@ export function Jogar() {
     </>
   )
 
-  const abaNova = (
+  // Partida começada e não terminada: voltar a ela é o que importa; começar outra perde o verde.
+  const emAndamento = comecou && total > 0 && !p.fim
+  const escolhas = (
     <>
-      <p>
-        Para vencer, dê <Termo k="xeque-mate" />: ataque o rei adversário sem deixar saída para ele.
-      </p>
+      {emAndamento && (
+        <a href={PARTIDA} className="botao botao-verde botao-grande">
+          <Play aria-hidden />
+          Voltar à partida
+        </a>
+      )}
       <Opcoes
-        legenda="Adversário"
+        legenda="Escolha o adversário"
         nome="nivel"
         valor={escolha.nivel}
         mudar={(nivel) => escolher({ nivel })}
@@ -450,52 +448,44 @@ export function Jogar() {
           id,
           corpo: (
             <>
-              <Retrato quem={id} className="size-16" />
-              <span className="grid gap-0.5">
-                <span className="font-titulo font-bold text-texto">{NIVEIS[id].nivel}</span>
-                <span className="text-base leading-tight font-medium text-texto">{NIVEIS[id].nome}</span>
-                <span className="text-base leading-snug">{NIVEIS[id].texto}</span>
+              <Retrato quem={id} />
+              <span className="dizeres">
+                <span className="nome">{NIVEIS[id].nome}</span>
+                <strong>Nível {NIVEIS[id].nivel.toLowerCase()}</strong>
+                <span>{NIVEIS[id].texto}</span>
               </span>
             </>
           ),
         }))}
       />
-      <button type="button" className="botao botao-verde botao-grande" onClick={() => comecar(escolha)}>
-        Começar partida
-      </button>
-      {comecou && (
-        <button type="button" className="botao" onClick={() => setAba('partida')}>
-          <ArrowLeft aria-hidden />
-          Voltar à partida
+      <Opcoes
+        legenda="Suas peças"
+        nome="cor"
+        valor={escolha.cor}
+        mudar={(cor) => escolher({ cor })}
+        opcoes={(['w', 'b'] as const).map((id) => ({
+          id,
+          corpo: (
+            <span className="cor">
+              <Peca tipo="k" cor={id} />
+              {CORES[id]}
+            </span>
+          ),
+        }))}
+      />
+      <div className="comecar">
+        <button
+          type="button"
+          className={`botao botao-grande ${emAndamento ? '' : 'botao-verde'}`}
+          onClick={() => comecar(escolha)}
+        >
+          {emAndamento ? 'Começar outra partida' : 'Começar partida'}
         </button>
-      )}
-      <details className="ajuda">
-        <summary>
-          <ChevronRight aria-hidden />
-          Você joga com as {CORES[escolha.cor].toLowerCase()}. Trocar
-        </summary>
-        <Opcoes
-          legenda="Suas peças"
-          nome="cor"
-          valor={escolha.cor}
-          mudar={(cor) => escolher({ cor })}
-          opcoes={(['w', 'b'] as const).map((id) => ({
-            id,
-            corpo: (
-              <span className="flex items-center gap-2 font-titulo font-bold text-texto">
-                <span className="text-[2.4rem]">
-                  <Peca tipo="k" cor={id} />
-                </span>
-                {CORES[id]}
-              </span>
-            ),
-          }))}
-        />
-      </details>
+      </div>
     </>
   )
 
-  const abaPartida = (
+  const painel = (
     <>
       {comandosDaRevisao || comandos}
       <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -575,7 +565,7 @@ export function Jogar() {
           className="botao botao-liso"
           onClick={() => {
             setEscolha({ cor: humano, nivel })
-            setAba('nova')
+            location.hash = '#jogar'
           }}
         >
           <Plus aria-hidden />
@@ -586,12 +576,23 @@ export function Jogar() {
   )
 
   return (
-    <div className="miolo">
-      {/* Com a partida em andamento, a tela do celular é do tabuleiro e do professor. */}
-      <div className={aba === 'partida' ? 'max-[56rem]:sr-only' : ''}>
-        <Cabeca id="t-jogar" icone={MENU.jogar.icone} titulo="Jogue contra o computador" />
-      </div>
-      <div className="mesa">
+    <div className={jogando ? 'contents' : 'miolo'}>
+      {jogando ? (
+        <BarraFoco aba="jogar">
+          <div className="onde">
+            <h1 id="t-jogar" tabIndex={-1}>
+              Partida contra {NIVEIS[nivel].nome}
+            </h1>
+            {/* No celular, o adversário mora na barra: sobra altura para o tabuleiro e o professor. */}
+            {lado(computador)}
+          </div>
+        </BarraFoco>
+      ) : (
+        <Cabeca id="t-jogar" titulo="Jogue contra o computador">
+          Para vencer, dê <Termo k="xeque-mate" />: ataque o rei adversário sem deixar saída para ele.
+        </Cabeca>
+      )}
+      <div className={`mesa ${jogando ? 'em-jogo' : 'escolhendo'}`}>
         <div className="tab ponta-a-ponta">
           {lado(virado ? 'w' : 'b')}
           <div className="com-vantagem">
@@ -618,7 +619,7 @@ export function Jogar() {
                 onLance={(l) => {
                   limpar()
                   setComecou(true)
-                  setAba('partida')
+                  irAPartida()
                   p.jogar(l)
                 }}
                 onSelecao={(c) => c && setAviso(null)}
@@ -672,8 +673,14 @@ export function Jogar() {
 
         <div className="base jogo">
           <div className="corpo">
-            {situacao()}
-            {aba === 'nova' ? abaNova : abaPartida}
+            {jogando ? (
+              <>
+                {situacao()}
+                {painel}
+              </>
+            ) : (
+              escolhas
+            )}
           </div>
         </div>
       </div>
@@ -697,8 +704,8 @@ function Opcoes<T extends string>({
 }) {
   return (
     <fieldset>
-      <legend className="mb-2 font-semibold text-texto">{legenda}</legend>
-      <div className="grid grid-cols-2 gap-2.5">
+      <legend>{legenda}</legend>
+      <div className="opcoes" data-de={nome}>
         {opcoes.map((o) => (
           <label key={o.id} className="escolha">
             <input

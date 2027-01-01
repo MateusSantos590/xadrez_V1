@@ -2,10 +2,14 @@
  * Decisões de design
  * - A organização segue a dos grandes sites de xadrez: menu com ícones na lateral, tabuleiro grande,
  *   painel escuro ao lado, botões verdes com relevo. No celular o menu vira abas no pé da tela.
- *   Nome, marca, personagens e desenho das peças são próprios.
- * - Cada aba é uma tela. O tabuleiro é medido pela altura da janela (--tab), para a tela caber sem rolar.
+ *   A trilha, a barra de andamento e o resultado em faixa seguem os aplicativos de ensino. Nome, marca, personagens e desenho das peças são próprios.
+ * - Cada aba é uma lista com nomes e contagem. Tocar em um item abre o modo foco (.foco): menu e rodapé saem, e
+ *   ficam a barra de andamento, o pedido, o tabuleiro e a faixa do resultado, colada ao botão de seguir.
+ * - O tabuleiro é medido pela altura da janela (--tab), para a tarefa caber sem rolar. O pedido não muda de tamanho
+ *   durante a tarefa, para o tabuleiro não sair do lugar entre um toque e outro.
+ * - O início é um caminho: cada etapa tem uma cor, cada parada tem nome, e nada fica trancado.
  * - Um fundo só, marrom quente. O que se destaca é painel (mais escuro) ou botão (mais claro).
- * - Cada seção tem uma cor de ícone; o resto da cor fica para o tabuleiro e para o verde de ação.
+ * - Cada seção tem uma cor; o resto da cor fica para o tabuleiro, para o resultado e para o verde de ação.
  * - Montserrat nos títulos e botões, Inter no texto corrido. Tudo embutido, assim como as peças.
  * - Texto escuro sobre o verde dos botões (branco sobre #81b64c não atinge contraste AA).
  * - Quem explica é sempre o professor (o cavalo), em balão branco.
@@ -70,6 +74,11 @@
   --color-erro-tinta: #4a130b;
   --color-dica: #fdeaa6;
   --color-dica-tinta: #3d2f05;
+  --color-certo-fundo: #2f4022;
+  --color-erro-fundo: #54291f;
+  --color-dica-fundo: #463b1b;
+  --color-verde-texto: #aee07c;
+  --color-erro-texto: #ffb4a6;
   --color-coordenada-escura: #1b2610;
   --color-coordenada-clara: #4c6833;
   --color-foco-casa: #1b5fd9;
@@ -138,17 +147,19 @@
 @layer components {
   /*
    * Esqueleto. No computador o menu fica preso à esquerda; em telas menores ele se divide em
-   * barra no topo (marca, som) e abas no pé (seções). É o mesmo HTML nos dois casos.
+   * barra no topo (marca, som) e abas no pé. É o mesmo HTML nos dois casos.
    */
   :root {
     --painel: var(--color-fundo-escuro);
-    --dentro: var(--color-fosso);
     --linha: rgb(255 255 255 / 0.12);
     --sutil: var(--color-painel);
     --sutil-forte: var(--color-painel-claro);
-    --forte: var(--color-texto);
     --lado: max(1rem, env(safe-area-inset-left), 3vw);
-    --abas: calc(3.9rem + env(safe-area-inset-bottom));
+    --abas: calc(4.1rem + env(safe-area-inset-bottom));
+    --barra-foco: 3.5rem;
+  }
+  h1:focus {
+    outline: none;
   }
   .lateral {
     position: sticky;
@@ -157,8 +168,8 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    height: 3.75rem;
-    padding-inline: max(0.75rem, env(safe-area-inset-left)) max(0.5rem, env(safe-area-inset-right));
+    height: 3.5rem;
+    padding-inline: max(0.9rem, env(safe-area-inset-left)) max(0.4rem, env(safe-area-inset-right));
     background: var(--color-fundo-escuro);
   }
   .lateral .marca {
@@ -186,14 +197,16 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
     max-width: 40rem;
     margin-inline: auto;
+    padding: 0.25rem;
   }
   .menu a {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.2rem;
-    height: 3.85rem;
+    gap: 0.15rem;
+    height: 3.5rem;
+    border-radius: var(--radius-item);
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--color-texto-fraco);
@@ -210,10 +223,14 @@
     background: var(--color-painel);
   }
   .menu [data-aba='dicas'],
-  .menu .longo,
-  .andamento,
-  .lateral .atalho {
+  .andamento {
     display: none;
+  }
+  .som {
+    flex: none;
+    min-width: 2.75rem;
+    padding-inline: 0.5rem;
+    color: var(--color-texto-suave);
   }
   .som .rotulo {
     position: absolute;
@@ -245,7 +262,7 @@
     }
     #raiz {
       display: grid;
-      grid-template-columns: 6rem minmax(0, 1fr);
+      grid-template: auto 1fr / 6.25rem minmax(0, 1fr);
     }
     #raiz > :is(main, footer) {
       grid-column: 2;
@@ -257,13 +274,13 @@
       align-items: stretch;
       gap: 0.4rem;
       height: 100svh;
-      padding: 0.9rem 0.4rem;
+      padding: 1rem 0.5rem;
       overflow-y: auto;
       scrollbar-width: none;
     }
     .lateral .marca {
       flex-direction: column;
-      margin: 0 0 0.6rem;
+      margin: 0 0 0.9rem;
       font-size: 0.9rem;
       text-align: center;
     }
@@ -275,15 +292,14 @@
     .menu ul {
       display: flex;
       flex-direction: column;
-      gap: 0.15rem;
+      gap: 0.3rem;
+      padding: 0;
     }
     .menu [data-aba='dicas'] {
       display: block;
     }
     .menu a {
-      height: auto;
-      min-height: 3.7rem;
-      border-radius: var(--radius-item);
+      height: 4rem;
       font-size: 0.8125rem;
       color: var(--color-texto-suave);
     }
@@ -294,16 +310,9 @@
     .menu a[aria-current] {
       background: var(--color-painel);
     }
-    .lateral .atalho {
-      display: flex;
-      flex-direction: column;
-      gap: 0.15rem;
-      margin-top: 0.5rem;
-      padding-inline: 0.3rem;
-      font-size: 0.8125rem;
-    }
     .andamento {
-      display: block;
+      display: grid;
+      gap: 0.5rem;
       margin-top: auto;
       padding: 0.5rem 0.4rem;
       font-size: 0.8125rem;
@@ -316,61 +325,45 @@
   }
   @media (width >= 80rem) {
     #raiz {
-      grid-template-columns: 14.75rem minmax(0, 1fr);
+      grid-template-columns: 14.5rem minmax(0, 1fr);
     }
     .lateral {
-      padding: 1rem 0.6rem;
+      padding: 1.25rem 0.75rem;
     }
     .lateral .marca {
       flex-direction: row;
-      margin-bottom: 0.9rem;
-      padding-inline: 0.5rem;
+      margin-bottom: 1.4rem;
+      padding-inline: 0.6rem;
       font-size: 1.2rem;
       text-align: left;
     }
     .menu a {
       flex-direction: row;
       justify-content: flex-start;
-      gap: 0.75rem;
-      min-height: 3.1rem;
-      padding-inline: 0.7rem;
+      gap: 0.9rem;
+      height: 3.25rem;
+      padding-inline: 0.8rem;
       font-family: var(--font-titulo);
-      font-size: 0.95rem;
+      font-size: 1rem;
       font-weight: 700;
-      line-height: 1.15;
     }
     .menu svg {
       flex: none;
-    }
-    .menu .curto {
-      display: none;
-    }
-    .menu .longo {
-      display: inline;
-    }
-    .lateral .atalho {
-      margin: 0.8rem 0.1rem 0;
-      padding-block: 0.6rem;
-      font-size: 1rem;
-    }
-    .atalho > small {
-      display: block;
-      font-family: var(--font-sans);
-      font-size: 0.9375rem;
-      font-weight: 500;
+      width: 1.75rem;
+      height: 1.75rem;
     }
     .lateral .som {
       justify-content: flex-start;
-      padding-inline: 0.7rem;
+      padding-inline: 0.8rem;
     }
-    .som .rotulo {
+    .lateral .som .rotulo {
       position: static;
       width: auto;
       height: auto;
       clip-path: none;
     }
     .andamento {
-      padding-inline: 0.7rem;
+      padding-inline: 0.8rem;
       font-size: 0.9375rem;
       text-align: left;
     }
@@ -378,39 +371,24 @@
 
   .faixa {
     position: relative;
-    padding-block: clamp(1.4rem, 2.4vw, 2rem);
+    padding-block: clamp(1.1rem, 2.4vw, 2rem) clamp(1.5rem, 3vw, 2.5rem);
     padding-inline: var(--lado);
   }
   .miolo {
     position: relative;
-    max-width: 80rem;
+    max-width: 72rem;
     margin-inline: auto;
   }
   /*
-   * Uma aba por vez. --sobra é a altura que a tela gasta fora do tabuleiro (título, escolhas, nomes);
-   * o que resta da janela é o lado do tabuleiro.
+   * Uma tela por vez. --sobra é a altura que a tela gasta fora do tabuleiro; o que resta da janela é
+   * o lado do tabuleiro.
    */
   main {
-    min-height: calc(100svh - 3.75rem - var(--abas));
+    min-height: calc(100svh - 3.5rem - var(--abas));
   }
   .tela {
     --sobra: 13rem;
     animation: abrir 0.2s;
-  }
-  #inicio {
-    --sobra: 17rem;
-  }
-  #jogar {
-    --sobra: 13.5rem;
-  }
-  #pecas {
-    --sobra: 14.5rem;
-  }
-  #licoes {
-    --sobra: 14.5rem;
-  }
-  #exercicios {
-    --sobra: 15.5rem;
   }
   @keyframes abrir {
     from {
@@ -419,16 +397,18 @@
   }
   @media (width >= 56rem) {
     .tela {
-      --tab: clamp(27rem, 100svh - var(--sobra), 52rem);
+      --tab: clamp(24rem, 100svh - var(--sobra), 46rem);
     }
-    /* A mesma largura em todas as abas: o título não pula de lugar ao trocar. */
-    .miolo {
-      max-width: calc(clamp(27rem, 100svh - 13rem, 52rem) + 32rem);
+    #inicio {
+      --sobra: 9rem;
+    }
+    #jogar {
+      --sobra: 15.5rem;
     }
   }
   @media (width >= 64rem) {
     main {
-      min-height: 100svh;
+      min-height: 0;
     }
   }
   .maior {
@@ -439,102 +419,984 @@
     border-radius: var(--radius-painel);
     background: var(--painel);
   }
-  /* Título de seção: ícone colorido, nome, uma frase e, à direita, o placar da seção. */
+
+  /* Título das listas: nome, uma frase e, à direita, o que já foi feito. */
   .cabeca {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: end;
     justify-content: space-between;
-    gap: 0.8rem 3rem;
-    margin-bottom: 1.25rem;
+    gap: 0.9rem 3rem;
+    margin-bottom: clamp(1rem, 2vw, 1.5rem);
   }
-  .cabeca h1 {
-    font-size: clamp(1.3rem, 2.4vw, 2rem);
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
+  .cabeca h1,
+  .abre-caminho h1 {
+    font-size: clamp(1.6rem, 2.6vw, 2.2rem);
   }
-  .cabeca h1 > svg {
-    flex: none;
-    width: 1.25em;
-    height: 1.25em;
+  .cabeca > div:first-child > p {
+    max-width: 60ch;
+    margin-top: 0.4rem;
+    line-height: 1.45;
   }
-  .cabeca p {
-    max-width: 76ch;
-    text-wrap: pretty;
-    margin-top: 0.5rem;
-    line-height: 1.5;
-  }
-  .cabeca .placar {
+  .placar {
     display: grid;
-    grid-template-columns: auto 4rem;
-    align-items: center;
-    gap: 0.5rem 0.75rem;
+    gap: 0.45rem;
+    width: 100%;
   }
-  @media (width < 56rem) {
-    /* No celular o título e o placar dividem uma linha: o que importa é o tabuleiro subir. */
-    .cabeca {
-      gap: 0.5rem 1rem;
-      margin-bottom: 0.9rem;
-    }
-    .cabeca .unidade {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
+  .placar p {
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--color-texto);
   }
-  @media (width >= 56rem) {
-    .cabeca {
-      flex-wrap: nowrap;
-    }
+  @media (width >= 40rem) {
     .cabeca .placar {
       flex: none;
-      grid-template-columns: minmax(0, 1fr);
       width: 15rem;
     }
   }
-  .cabeca .placar p {
-    margin: 0;
-    font-weight: 600;
+  .grupo {
+    margin: clamp(1.75rem, 3vw, 2.25rem) 0 0.75rem;
+  }
+  .grupo:has(+ .sob-grupo) {
+    margin-bottom: 0.2rem;
+  }
+  .sob-grupo {
+    margin-bottom: 0.75rem;
+  }
+  section:first-of-type > .grupo {
+    margin-top: 0;
+  }
+
+  /* Listas das abas: figura, nome, uma linha e o estado. O cartão inteiro é o botão. */
+  .cartoes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+  @media (width >= 48rem) {
+    .cartoes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.9rem;
+    }
+  }
+  @media (width >= 84rem) {
+    .cartoes[data-colunas='3'] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .cartao {
+    position: relative;
+    display: flex;
+    align-items: start;
+    gap: clamp(0.9rem, 1.4vw, 1.15rem);
+    height: 100%;
+    padding: 0.8rem;
+    border-radius: 0.75rem;
+    background: var(--painel);
+    box-shadow: 0 4px 0 rgb(0 0 0 / 0.3);
+    transition:
+      transform 0.12s var(--ease-pouso),
+      background-color 0.12s;
+  }
+  .cartao:hover {
+    background: color-mix(in oklab, var(--painel), var(--color-painel) 55%);
+  }
+  .cartao:active {
+    transform: translateY(2px);
+  }
+  .cartao[data-atual] {
+    box-shadow:
+      inset 0 0 0 3px var(--color-verde),
+      0 4px 0 rgb(0 0 0 / 0.3);
+  }
+  .cartao > .figura {
+    flex: none;
+  }
+  .cartao .quadro {
+    width: clamp(6.25rem, 9vw, 7.5rem);
+  }
+  .cartao:has(.quadro) > .dizeres {
+    min-height: clamp(6.25rem, 9vw, 7.5rem);
+  }
+  /* Texto curto fica centrado na figura; texto comprido começa no alto dela. */
+  .cartao > .dizeres {
+    flex: 1;
+    min-width: 0;
+    min-height: 3.75rem;
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 0.25rem;
+    padding-right: 1.4rem;
+  }
+  .cartao .nome {
+    font-family: var(--font-titulo);
+    font-size: 1.1875rem;
+    font-weight: 700;
+    line-height: 1.2;
     color: var(--color-texto);
+  }
+  .cartao .texto {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .cartao .detalhe {
+    display: grid;
+    gap: 0.4rem;
+    width: 100%;
+    max-width: 14rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--color-texto);
+  }
+  .cartao .detalhe > .barra {
+    height: 0.45rem;
+  }
+  .cartao .botao {
+    margin-top: 0.35rem;
+  }
+  .cartao > .seta {
+    position: absolute;
+    right: 0.7rem;
+    top: 50%;
+    width: 1.4rem;
+    height: 1.4rem;
+    margin-top: -0.7rem;
+    color: var(--color-texto-fraco);
+  }
+  .selo-feita {
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: var(--color-verde);
+    color: var(--color-verde-tinta);
+  }
+  .selo-feita > svg {
+    width: 1rem;
+    height: 1rem;
+    stroke-width: 3.5;
+  }
+  .cartao[data-feita] > .dizeres {
+    padding-right: 2rem;
+  }
+  .cartao > .selo-feita {
+    position: absolute;
+    top: 0.7rem;
+    right: 0.7rem;
+  }
+  /* Casa de tabuleiro com uma figura em cima: peças, temas e títulos de tarefa. */
+  .ladrilho {
+    display: grid;
+    place-items: center;
+    width: 3.75rem;
+    height: 3.75rem;
+    border-radius: var(--radius-item);
+    background: var(--color-casa);
+    font-size: 3.1rem;
+    line-height: 1;
+  }
+  .ladrilho > .icone {
+    width: 2rem;
+    height: 2rem;
+  }
+  .ladrilho:has(> .icone) {
+    background: color-mix(in oklab, var(--color-laranja) 20%, var(--color-fundo));
+    color: var(--color-laranja);
+  }
+  .quadro {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 0.35rem;
+    container-type: inline-size;
+  }
+  .quadro[data-lado='5'] {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .quadro > span {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    background: var(--color-casa);
+    font-size: 11.5cqw;
+  }
+  .quadro[data-lado='5'] > span {
+    font-size: 18cqw;
+  }
+  .quadro > [data-clara] {
+    background: var(--color-creme);
+  }
+  .quadro > [data-alvo] {
+    background-image: linear-gradient(rgb(255 255 51 / 0.42) 0 0);
+  }
+  .quadro > [data-alvo]::after {
+    content: '';
+    position: absolute;
+    inset: 33%;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.38);
+  }
+  .quadro > [data-alvo='captura']::after {
+    inset: 5%;
+    border: 1.6cqw solid rgb(0 0 0 / 0.38);
+    background: none;
+  }
+
+  /* Revisão: uma faixa antes dos temas quando há cartões, ou depois deles quando não há. */
+  .faixa-revisao,
+  .ao-lado > .atalho {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: 4.25rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--painel);
+    box-shadow: 0 4px 0 rgb(0 0 0 / 0.3);
+    line-height: 1.35;
+    transition: background-color 0.12s;
+  }
+  .faixa-revisao {
+    margin-top: clamp(1.75rem, 3vw, 2.25rem);
+  }
+  .faixa-revisao[data-cheia] {
+    margin: 0 0 1.75rem;
+  }
+  :is(.faixa-revisao, .atalho):hover {
+    background: color-mix(in oklab, var(--painel), var(--color-painel) 55%);
+  }
+  :is(.faixa-revisao, .atalho) > span {
+    flex: 1;
+    min-width: 0;
+  }
+  :is(.faixa-revisao, .atalho) > span > * {
+    display: block;
+    font-size: 1rem;
+  }
+  :is(.faixa-revisao, .atalho) strong {
+    font-family: var(--font-titulo);
+    font-size: 1.0625rem;
+    color: var(--color-texto);
+  }
+  .faixa-revisao > svg:first-child {
+    color: var(--color-laranja);
+  }
+  :is(.faixa-revisao, .atalho) > :is(.icone, .retrato) {
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  :is(.faixa-revisao, .atalho) > svg:last-child {
+    flex: none;
+    width: 1.4rem;
+    height: 1.4rem;
+    color: var(--color-texto-fraco);
+  }
+
+  /* Início: o caminho à esquerda e, ao lado, o que retomar. No celular vira uma coluna só. */
+  .grade-do-inicio {
+    display: grid;
+    gap: 1rem;
+  }
+  .abre-caminho > p {
+    margin-top: 0.3rem;
+  }
+  .abre-caminho > .placar {
+    margin-top: 0.7rem;
+  }
+  .ao-lado {
+    display: grid;
+    align-content: start;
+    gap: 0.8rem;
+  }
+  .ao-lado > .semana {
+    padding: 0.4rem 0.2rem;
+  }
+  .continuar {
+    position: fixed;
+    inset: auto 0 var(--abas);
+    z-index: 20;
+    padding: 0.6rem var(--lado) 0.75rem;
+    background: var(--color-fundo);
+    border-top: 1px solid var(--linha);
+  }
+  .continuar > .botao {
+    max-width: 40rem;
+    min-height: 3.75rem;
+    margin-inline: auto;
+    display: flex;
+    padding-block: 0.4rem;
+  }
+  .continuar small {
+    margin-top: 0;
+  }
+  .continuar > .botao > svg {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  @media (width < 64rem) {
+    #raiz:has(.continuar) > footer {
+      padding-bottom: 7rem;
+    }
+  }
+  @media (width >= 64rem) {
+    .grade-do-inicio {
+      grid-template-columns: minmax(0, 1fr) 21rem;
+      grid-template-rows: auto 1fr;
+      gap: 1.25rem clamp(1.5rem, 3vw, 2.5rem);
+    }
+    .grade-do-inicio > .ao-lado {
+      grid-area: 2 / 2;
+    }
+    .boas-vindas + .grade-do-inicio > .ao-lado {
+      grid-area: 1 / 2 / span 2;
+      padding-top: 0.2rem;
+    }
+    .abre-caminho {
+      align-self: end;
+    }
+    .continuar {
+      position: static;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    .continuar > .botao {
+      min-height: 5rem;
+    }
+  }
+  .boas-vindas {
+    display: grid;
+    gap: 1.5rem clamp(1.5rem, 3.4vw, 4rem);
+    align-items: center;
+    margin-bottom: clamp(2rem, 4vw, 3.5rem);
+  }
+  .boas-vindas h1 + p {
+    margin-top: 0.75rem;
+    font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
+    line-height: 1.4;
+  }
+  .boas-vindas h2 {
+    margin-top: 1.25rem;
+  }
+  .boas-vindas .botao-heroi {
+    margin-top: 0.8rem;
+  }
+  .legenda {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3rem;
+    margin-top: 0.75rem;
+    font-size: 1.125rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--color-texto);
+  }
+  .legenda > p {
+    flex: 1;
+  }
+  @media (width < 40rem) {
+    .legenda {
+      padding-inline: var(--lado);
+    }
+  }
+  @media (width >= 56rem) {
+    .boas-vindas {
+      grid-template-columns: minmax(0, var(--tab)) minmax(19rem, 27rem);
+      justify-content: center;
+    }
+    .boas-vindas > :first-child {
+      order: 1;
+    }
+  }
+  .passeio-e-conta {
+    display: grid;
+    gap: 1rem;
+    padding: 1.1rem;
+  }
+  .passeio-e-conta p {
+    margin-top: 0.4rem;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  @media (width >= 34rem) and (width < 64rem) {
+    .passeio-e-conta {
+      grid-template-columns: 15rem minmax(0, 1fr);
+      align-items: center;
+      gap: 1.75rem;
+    }
   }
 
   /*
-   * Tabuleiro ao lado do painel. No celular vira pilha: enunciado, tabuleiro, resposta.
-   * O fundo do painel é um pseudo-elemento, porque enunciado e resposta são dois blocos.
+   * O caminho. Cada etapa tem uma cor e abre como gaveta; dentro dela, as paradas descem em curva, cada uma
+   * numa casa de tabuleiro com o nome ao lado. Feita: casa cheia e visto. Da vez: aro claro e "Agora".
    */
+  .caminho {
+    display: grid;
+    align-content: start;
+    gap: 0.8rem;
+  }
+  .etapa {
+    border-radius: 0.75rem;
+    background: var(--painel);
+    box-shadow: 0 4px 0 rgb(0 0 0 / 0.3);
+  }
+  .etapa > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.9rem;
+    min-height: 4.5rem;
+    padding: 0.7rem 1rem;
+    border-radius: inherit;
+    list-style: none;
+    line-height: 1.35;
+    cursor: pointer;
+  }
+  .etapa > summary::-webkit-details-marker {
+    display: none;
+  }
+  .etapa > summary:hover {
+    background: color-mix(in oklab, var(--painel), var(--color-painel) 55%);
+  }
+  .etapa h2 {
+    font-size: 1.125rem;
+  }
+  .etapa h2 + span {
+    font-size: 1rem;
+  }
+  .emblema {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--radius-item);
+    background: color-mix(in oklab, var(--cor) 22%, var(--color-fundo));
+    color: var(--cor);
+  }
+  .emblema > svg {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+  .emblema > svg:not(.icone) {
+    stroke-width: 3.5;
+  }
+  .etapa .conta {
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--color-texto);
+  }
+  /* No celular a contagem desce para baixo do texto, e o nome ganha a linha inteira. */
+  @media (width < 40rem) {
+    .etapa > summary {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      row-gap: 0;
+    }
+    .etapa > summary > .emblema,
+    .etapa > summary > svg {
+      grid-row: 1 / span 2;
+    }
+    .etapa > summary > svg {
+      grid-column: 3;
+    }
+    .etapa .conta {
+      grid-area: 2 / 2;
+      font-size: 1rem;
+    }
+  }
+  .etapa > summary > svg {
+    width: 1.3rem;
+    height: 1.3rem;
+    color: var(--color-texto-fraco);
+    transition: transform 0.15s;
+  }
+  .etapa[open] > summary > svg {
+    transform: rotate(180deg);
+  }
+  .etapa > ol {
+    --passo: clamp(0.9rem, 5.5vw, 3.25rem);
+    --casa: 3.75rem;
+    --altura: 5.5rem;
+    padding: 0.4rem 1rem 1.1rem;
+  }
+  .etapa li {
+    position: relative;
+    height: var(--altura);
+    padding-left: calc(var(--x) * var(--passo));
+  }
+  .etapa li:last-child {
+    height: auto;
+    min-height: var(--casa);
+  }
+  .trecho {
+    position: absolute;
+    left: calc(var(--casa) / 2);
+    top: calc(var(--casa) / 2 - var(--altura));
+    width: calc(2 * var(--passo));
+    height: var(--altura);
+    overflow: visible;
+    fill: none;
+    stroke: var(--color-painel-claro);
+    stroke-width: 7;
+    stroke-linecap: round;
+  }
+  .trecho > path {
+    vector-effect: non-scaling-stroke;
+  }
+  .trecho[data-feito] {
+    stroke: color-mix(in oklab, var(--cor) 65%, var(--color-fundo));
+  }
+  .parada {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: var(--casa);
+    width: fit-content;
+    max-width: 100%;
+    border-radius: 0.9rem;
+    line-height: 1.3;
+  }
+  .casa-do-caminho {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--casa);
+    height: var(--casa);
+    border-radius: 0.9rem;
+    background: color-mix(in oklab, var(--cor) 16%, var(--color-painel));
+    box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.28);
+    color: var(--cor);
+    font-family: var(--font-titulo);
+    font-size: 1.5rem;
+    font-weight: 800;
+    padding-bottom: 4px;
+    transition: transform 0.12s var(--ease-pouso);
+  }
+  .parada:hover .casa-do-caminho {
+    transform: translateY(-2px);
+  }
+  .casa-do-caminho > .peca {
+    font-size: 2.9rem;
+  }
+  .casa-do-caminho > .icone {
+    width: 1.9rem;
+    height: 1.9rem;
+  }
+  .casa-do-caminho > .retrato {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .parada[data-feita] .casa-do-caminho {
+    background: color-mix(in oklab, var(--cor) 72%, var(--color-fundo-escuro));
+    color: var(--color-tinta);
+  }
+  .parada[data-atual] .casa-do-caminho {
+    outline: 3px solid var(--color-texto);
+    outline-offset: 3px;
+  }
+  .casa-do-caminho > .selo-feita {
+    position: absolute;
+    top: -0.45rem;
+    right: -0.45rem;
+    outline: 3px solid var(--painel);
+  }
+  .parada .nome {
+    font-family: var(--font-titulo);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--color-texto);
+  }
+  .parada .texto {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.9375rem;
+  }
+  .parada[data-atual] {
+    gap: 1.25rem;
+  }
+  .agora {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 0.3rem;
+    background: var(--color-texto);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--color-tinta);
+  }
+
+  /*
+   * Modo foco. Menu e rodapé saem; fica a barra com sair, andamento e som. No celular é uma coluna: pedido,
+   * tabuleiro e a faixa do resultado com o botão. No computador, tabuleiro à esquerda e tudo isso num painel.
+   */
+  [data-foco] {
+    scroll-padding-block: 3.5rem 0;
+  }
+  [data-foco] body {
+    padding-bottom: 0;
+  }
+  [data-foco] #raiz {
+    display: block;
+  }
+  .foco {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: 100svh;
+    padding-inline: var(--lado);
+  }
+  .tela[hidden] {
+    display: none;
+  }
+  .foco-topo {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: none;
+    height: var(--barra-foco);
+    margin-inline: calc(-1 * var(--lado));
+    padding-inline: max(0.4rem, env(safe-area-inset-left)) max(0.4rem, env(safe-area-inset-right));
+    background: var(--color-fundo);
+  }
+  .sair {
+    flex: none;
+    width: 2.75rem;
+    padding: 0;
+    color: var(--color-texto-suave);
+  }
+  .foco-topo > .som {
+    width: 2.75rem;
+    padding: 0;
+  }
+  .sair > svg {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+  .andar,
+  .onde {
+    flex: 1;
+    min-width: 0;
+  }
+  .andar {
+    position: relative;
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+  .andar > p,
+  p.onde {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    color: var(--color-texto);
+  }
+  .andar > p {
+    position: absolute;
+    inset: 0.55rem 0 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .andar > ol {
+    display: flex;
+  }
+  .andar li {
+    flex: 1;
+    min-width: 0;
+  }
+  /* O pedaço visível é fino, mas o toque vale na altura toda da barra. */
+  .andar li > * {
+    display: flex;
+    align-items: end;
+    height: 3.25rem;
+    padding: 0 0.15rem 0.7rem;
+    border-radius: 0.4rem;
+  }
+  .andar li > ::after {
+    content: '';
+    flex: 1;
+    height: 0.6rem;
+    border-radius: 1rem;
+    background: var(--color-painel-claro);
+  }
+  .andar a:hover::after {
+    background: var(--color-texto-fraco);
+  }
+  .andar [data-feita]::after,
+  .andar a[data-feita]:hover::after {
+    background: var(--color-verde);
+  }
+  .andar [data-atual]::after,
+  .andar a[data-atual]:hover::after {
+    background: var(--color-creme-claro);
+  }
+  /* A da vez, já feita: continua clara, só que verde. */
+  .andar [data-atual][data-feita]::after,
+  .andar a[data-atual][data-feita]:hover::after {
+    background: var(--color-verde-texto);
+  }
+
   .mesa {
     display: grid;
-    gap: 1.25rem;
+    gap: 0.75rem;
     align-items: start;
   }
   .mesa > .base {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 0.8rem;
+  }
+  .foco > .mesa,
+  .foco > .contents > .mesa {
+    flex: 1;
+    grid-template-rows: auto auto 1fr;
+  }
+  .topo {
+    display: grid;
+    gap: 0.6rem;
+  }
+  .nome-da-tarefa {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    min-width: 0;
+  }
+  .nome-da-tarefa h1 {
+    font-size: clamp(1.3rem, 2.2vw, 1.75rem);
+  }
+  .nome-da-tarefa p {
+    margin-top: 0.15rem;
+    line-height: 1.35;
+  }
+  .pedido {
+    font-weight: 600;
+  }
+  .balao div + .pedido {
+    margin-top: 0.35rem;
+  }
+  .balao p + p {
+    margin-top: 0.35rem;
+  }
+  .pretas {
+    margin-right: 0.35rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 0.3rem;
+    background: var(--color-tinta);
+    color: var(--color-texto);
+  }
+
+  /* A faixa do resultado: cor, palavra, motivo e botão no mesmo lugar. */
+  .foco .base {
+    --tinta: var(--color-texto);
+    transition: background-color 0.15s;
+  }
+  .foco .base[data-tom='certo'] {
+    --tinta: var(--color-verde-texto);
+    background: var(--color-certo-fundo);
+  }
+  .foco .base[data-tom='erro'] {
+    --tinta: var(--color-erro-texto);
+    background: var(--color-erro-fundo);
+  }
+  .foco .base[data-tom='dica'] {
+    --tinta: var(--color-amarelo);
+    background: var(--color-dica-fundo);
+  }
+  .foco .base:is([data-tom='certo'], [data-tom='erro'], [data-tom='dica']) {
+    --sutil: rgb(255 255 255 / 0.14);
+    --sutil-forte: rgb(255 255 255 / 0.22);
+    color: var(--color-texto);
+  }
+  .resultado {
+    line-height: 1.45;
+    color: var(--color-texto);
+    animation: surgir 0.25s var(--ease-pouso);
+  }
+  .veredito {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.2rem;
+    font-family: var(--font-titulo);
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--tinta);
+  }
+  .veredito > svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    stroke-width: 2.5;
+  }
+  .lembrete,
+  .depois {
+    line-height: 1.45;
+  }
+  .lista-de-lances {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .depois strong {
+    color: var(--color-texto);
   }
   .acoes {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem;
+    gap: 0.6rem;
   }
   .acoes:empty {
     display: none;
   }
-  /* Os botões preenchem a linha do painel, sem sobras à direita. */
+  /* O botão principal preenche a linha. O que é opcional (pular, voltar, refazer) ocupa só o próprio texto. */
   .acoes > .botao {
     flex: 1 1 auto;
+    min-height: 3rem;
   }
-  /* O que é opcional (pular, voltar, refazer) ocupa só o próprio texto. */
   .acoes > .botao-liso {
     flex: 0 1 auto;
     padding-inline: 0.75rem;
     color: var(--color-texto-suave);
   }
+  .acoes > .botao-icone {
+    flex: none;
+    width: 3rem;
+  }
+  .fim-da-licao {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    width: 100%;
+    max-width: 36rem;
+    margin-inline: auto;
+    padding-block: 1.5rem;
+    text-align: center;
+  }
+  .fim-da-licao > p {
+    font-size: 1.125rem;
+    line-height: 1.5;
+  }
+  .fim-da-licao strong {
+    color: var(--color-texto);
+  }
+  .fim-da-licao > .acoes {
+    width: 100%;
+    margin-top: 0.75rem;
+  }
+  .fim-da-licao .botao {
+    min-height: 3.5rem;
+    font-size: 1.125rem;
+  }
+
+  @media (width < 56rem) {
+    .foco .base {
+      align-self: stretch;
+      margin-inline: calc(-1 * var(--lado));
+      padding: 0.75rem var(--lado) calc(0.9rem + env(safe-area-inset-bottom));
+    }
+    .nome-da-tarefa > .ladrilho {
+      width: 2.75rem;
+      height: 2.75rem;
+      font-size: 2.3rem;
+    }
+    .fim-da-licao {
+      justify-content: start;
+      padding-top: 12svh;
+    }
+    .fim-da-licao > .acoes {
+      margin-top: auto;
+    }
+    .foco .acoes {
+      margin-top: auto;
+    }
+    .foco .acoes > .botao-verde {
+      order: -1;
+    }
+    .foco .acoes > .botao-icone {
+      order: -2;
+    }
+    .lista-de-lances {
+      order: 1;
+    }
+    /* Modo compacto: o pedido ocupa a largura toda, sem retrato. Vale em tela baixa e nos lances especiais. */
+    .foco .mesa:has(.topo p + p) {
+      --figura: none;
+      --fala: 1rem;
+    }
+    .foco .topo :is(.ladrilho, .retrato) {
+      display: var(--figura, grid);
+    }
+    .foco .topo .balao::before {
+      display: var(--figura, block);
+    }
+    .foco .topo .balao {
+      min-height: 0;
+      padding-block: 0.6rem;
+      font-size: var(--fala, inherit);
+      line-height: 1.4;
+    }
+  }
+  /*
+   * Tela baixa: o tabuleiro precisa caber inteiro. O pedido ocupa a largura toda, sem o retrato; o botão
+   * encosta no tabuleiro, e o conselho que pode esperar vem depois dele.
+   */
+  @media (width < 56rem) and (height < 48rem) {
+    .foco .mesa {
+      --figura: none;
+      --fala: 1rem;
+      gap: 0.5rem;
+    }
+    .foco .topo {
+      gap: 0.4rem;
+    }
+    .foco .mesa > .tab {
+      width: min(100% + 2 * var(--lado), max(18rem, 100svh - 17rem));
+      justify-self: center;
+      margin-inline: 0;
+    }
+    /* Os lances especiais têm duas explicações antes do pedido: o tabuleiro cede um pouco. */
+    .foco .mesa:has(.topo p + p) > .tab {
+      width: min(100% + 2 * var(--lado), max(18rem, 100svh - 20.25rem));
+    }
+    .foco .acoes {
+      margin-top: 0;
+    }
+    .lembrete {
+      order: 1;
+    }
+  }
   @media (width < 24rem) {
+    /* Seis partes e o sair, cada um com 44px. O som continua na barra das listas. */
+    .foco-topo {
+      gap: 0;
+      padding-inline: 0.3rem;
+    }
+    .cartao .quadro {
+      width: 5.25rem;
+    }
+    .foco-topo:has(.andar) > .som,
+    .onde .nivel {
+      display: none;
+    }
     /* O cartão do fim da partida precisa caber dentro do tabuleiro. */
     .fim .botao {
       flex: 1 1 40%;
@@ -546,11 +1408,26 @@
     }
   }
   @media (width >= 56rem) {
+    .foco {
+      --sobra: calc(var(--barra-foco) + 2rem);
+      --tab: clamp(24rem, 100svh - var(--sobra), 54rem);
+      gap: 0.5rem;
+      padding-bottom: 1.5rem;
+    }
+    #jogar.foco {
+      --sobra: calc(var(--barra-foco) + 8.5rem);
+    }
     .mesa {
       --folga: clamp(1rem, 1.6vw, 1.5rem);
-      grid-template-columns: minmax(0, var(--tab)) minmax(19rem, 1fr);
+      grid-template-columns: minmax(0, var(--tab)) minmax(19rem, 27rem);
       grid-template-rows: auto 1fr;
+      justify-content: center;
       gap: 0 clamp(0.9rem, 1.6vw, 1.5rem);
+    }
+    .foco > .mesa,
+    .foco > .contents > .mesa {
+      flex: none;
+      grid-template-rows: auto 1fr;
     }
     .mesa::before {
       content: '';
@@ -564,27 +1441,29 @@
     }
     .mesa > .topo {
       grid-area: 1 / 2;
+      gap: 1rem;
       padding: var(--folga) var(--folga) 0;
+    }
+    .foco .topo,
+    .foco .resposta {
+      font-size: 1.125rem;
     }
     .mesa > .base {
       grid-area: 2 / 2;
-      align-self: stretch;
+      align-self: end;
       padding: 1rem var(--folga) var(--folga);
-    }
-    .mesa .acoes {
-      margin-top: auto;
-      padding-top: 0.5rem;
+      border-radius: 0 0 var(--radius-painel) var(--radius-painel);
     }
   }
   .ponta-a-ponta {
     width: 100%;
     min-width: 0;
-    max-width: 52rem;
+    max-width: 54rem;
     justify-self: center;
   }
   @media (width >= 40rem) and (width < 56rem) {
     .ponta-a-ponta {
-      max-width: min(100svh - 9rem, 40rem);
+      max-width: min(100svh - 20rem, 40rem);
     }
   }
   @media (width < 40rem) {
@@ -596,6 +1475,37 @@
     }
     .ponta-a-ponta .tabuleiro {
       border-radius: 0;
+    }
+  }
+
+  /* Rodapé: duas notas, sem repetir a marca. */
+  footer > .miolo {
+    display: grid;
+    gap: 1rem 3rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--linha);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  footer .botao-liso {
+    margin: 0.25rem 0 0 -0.75rem;
+    padding-inline: 0.75rem;
+    color: var(--color-texto-suave);
+  }
+  footer .confirmar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.6rem;
+    color: var(--color-texto);
+  }
+  footer .confirmar > span {
+    width: 100%;
+  }
+  @media (width >= 56rem) {
+    footer > .miolo {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
@@ -614,7 +1524,7 @@
     line-height: 1.2;
     text-align: center;
     background: var(--sutil);
-    color: var(--forte);
+    color: var(--color-texto);
     box-shadow: 0 3px 0 var(--relevo);
     transition:
       transform 0.1s,
@@ -699,9 +1609,10 @@
   .comandos > .botao,
   .menores > .botao {
     padding-inline: 0.4rem;
+    white-space: nowrap;
   }
   .comandos {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-columns: auto auto;
   }
   .menores > .botao {
     color: var(--color-texto-suave);
@@ -1041,7 +1952,70 @@
     }
   }
 
-  /* Painel da partida: abas no topo, conversa, lances e comandos. */
+  /* Partida. Quem joga de cada lado, a escolha do adversário e o painel. */
+  .lado {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3.5rem;
+    padding-block: 0.5rem;
+  }
+  @media (width < 40rem) {
+    .tab > .lado {
+      padding-inline: 0.75rem;
+    }
+  }
+  .onde > .lado {
+    display: none;
+  }
+  .onde > h1 {
+    font-size: 1.125rem;
+    text-align: center;
+  }
+  @media (width < 56rem) {
+    .onde > h1 {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .onde > .lado {
+      display: flex;
+      min-height: 0;
+      padding: 0;
+    }
+    .em-jogo > .tab > .lado[data-quem='computador'] {
+      display: none;
+    }
+    .em-jogo > .tab > .lado {
+      min-height: 2.75rem;
+      padding-block: 0.3rem;
+    }
+    .em-jogo > .tab > .lado > .retrato {
+      width: 2rem;
+      height: 2rem;
+    }
+    /* Escolher o adversário cabe numa tela só; o tabuleiro aparece quando a partida começa. */
+    .escolhendo > .tab {
+      display: none;
+    }
+    .escolhendo > .jogo {
+      background: none;
+    }
+    .escolhendo > .jogo > .corpo {
+      padding: 0;
+    }
+    .foco .em-jogo > .jogo {
+      padding-block: 0 env(safe-area-inset-bottom);
+      background: none;
+    }
+    .em-jogo > .jogo > .corpo {
+      padding: 0.25rem 0 1rem;
+    }
+  }
+
   .mesa > .jogo {
     gap: 0;
   }
@@ -1061,34 +2035,79 @@
   @media (width >= 56rem) {
     .mesa > .jogo {
       grid-area: 1 / 2 / span 2;
+      align-self: stretch;
       padding: 0;
+      border-radius: var(--radius-painel);
     }
     .jogo > .corpo {
       padding: 1rem var(--folga) var(--folga);
     }
   }
   /* Cartões de escolha (adversário e cor): o rádio some, a moldura verde fala por ele. */
+  fieldset > legend {
+    margin-bottom: 0.5rem;
+    font-family: var(--font-titulo);
+    font-weight: 700;
+    color: var(--color-texto);
+  }
+  .opcoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
   .escolha {
     display: grid;
-    justify-items: center;
     align-content: start;
-    gap: 0.5rem;
-    padding: 0.7rem 0.6rem;
-    border-radius: var(--radius-item);
+    gap: 0.6rem;
+    padding: 0.8rem;
+    border-radius: 0.75rem;
     background: var(--sutil);
-    text-align: center;
+    line-height: 1.35;
     cursor: pointer;
   }
-  .jogo > .corpo {
-    container-type: inline-size;
+  .escolha > .retrato {
+    width: 100%;
+    max-width: 8rem;
+    height: auto;
+    border-radius: var(--radius-item);
   }
-  @container (width >= 29rem) {
-    .escolha:has(.retrato) {
-      grid-template-columns: auto minmax(0, 1fr);
-      align-items: start;
-      gap: 0.9rem;
-      padding: 0.8rem;
-      text-align: left;
+  .escolha .dizeres {
+    display: grid;
+    gap: 0.15rem;
+    font-size: 1rem;
+  }
+  .escolha .nome {
+    font-family: var(--font-titulo);
+    font-size: 1.1875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--color-texto);
+  }
+  .escolha strong {
+    font-weight: 600;
+    color: var(--color-texto);
+  }
+  .opcoes[data-de='cor'] > .escolha {
+    min-height: 3rem;
+    padding-block: 0.35rem;
+  }
+  .escolha .cor {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-titulo);
+    font-weight: 700;
+    color: var(--color-texto);
+  }
+  .escolha .cor > .peca {
+    font-size: 2.2rem;
+  }
+  .comecar > .botao {
+    width: 100%;
+  }
+  @media (width >= 56rem) {
+    .comecar {
+      margin-top: auto;
     }
   }
   .escolha:hover {
@@ -1153,6 +2172,7 @@
     align-items: center;
     justify-self: start;
     gap: 0.35rem;
+    min-width: 4rem;
     min-height: 2.75rem;
     padding-inline: 0.5rem;
     border-radius: 0.25rem;
@@ -1334,104 +2354,6 @@
     }
   }
 
-  .ficha {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 2.75rem;
-    min-height: 2.875rem;
-    padding: 0.3rem;
-    border-radius: var(--radius-item);
-    background: var(--sutil);
-    color: var(--forte);
-    font-family: var(--font-titulo);
-    font-size: 1.125rem;
-    font-weight: 700;
-    transition: background-color 0.12s;
-  }
-  .ficha > svg {
-    width: 1.3rem;
-    height: 1.3rem;
-    stroke-width: 3;
-  }
-  .ficha:hover {
-    background: var(--sutil-forte);
-  }
-  .ficha[data-feita] {
-    background: var(--color-verde);
-    color: var(--color-verde-tinta);
-  }
-  .ficha[data-atual] {
-    background: var(--color-creme-claro);
-    color: var(--color-tinta);
-  }
-
-  /* Trilha das lições: uma linha liga os seis passos, deitada no celular e em pé no computador. */
-  .trilha {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .com-trilha {
-    display: grid;
-    gap: 1.1rem;
-  }
-  .trilha > li {
-    position: relative;
-  }
-  .trilha > li + li::before {
-    content: '';
-    position: absolute;
-    top: 1.4rem;
-    right: 50%;
-    width: 100%;
-    height: 3px;
-    background: var(--linha);
-  }
-  .trilha > li[data-ligada]::before {
-    background: var(--color-verde);
-  }
-  .trilha button {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.6rem;
-    width: 100%;
-    min-height: 100%;
-    padding-inline: 0.25rem;
-    border-radius: var(--radius-item);
-    font-size: 0.9375rem;
-    line-height: 1.3;
-    text-align: center;
-  }
-  .trilha .ficha {
-    border-radius: 50%;
-    background: color-mix(in oklab, var(--color-fundo), white 14%);
-  }
-  .trilha button:hover .ficha {
-    background: color-mix(in oklab, var(--color-fundo), white 24%);
-  }
-  .trilha .ficha[data-feita],
-  .trilha button:hover .ficha[data-feita] {
-    background: var(--color-verde);
-  }
-  .trilha .ficha[data-atual],
-  .trilha button:hover .ficha[data-atual] {
-    background: var(--color-creme-claro);
-  }
-  @media (width < 40rem), (height < 48rem) {
-    /* Sai da vista, mas o leitor de tela continua lendo o nome da lição. */
-    .trilha .nome {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-  }
-
   .barra {
     height: 0.6rem;
     border-radius: 1rem;
@@ -1447,51 +2369,50 @@
     transition: transform 0.5s var(--ease-pouso);
   }
 
-  /* Cartões do início: levam a cada aba e mostram quanto já foi feito nela. */
-  .cartao {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-content: start;
-    gap: 0.35rem 0.9rem;
-    height: 100%;
-    padding: 1.1rem 1.15rem 1.2rem;
-    border-radius: var(--radius-painel);
-    background: var(--painel);
-    box-shadow: 0 3px 0 rgb(0 0 0 / 0.35);
-    transition:
-      transform 0.15s var(--ease-pouso),
-      background-color 0.12s;
+  /* Dicas: a aberta no alto e o índice das seis embaixo. */
+  .botao-duplo {
+    justify-content: space-between;
+    min-height: 3.75rem;
+    text-align: left;
   }
-  .cartao:hover {
-    background: var(--color-painel);
-    transform: translateY(-2px);
+  .botao-duplo small {
+    display: block;
+    margin-top: 0.1rem;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: 500;
   }
-  .cartao > svg {
-    grid-row: 1 / span 3;
-    width: 2.4rem;
-    height: 2.4rem;
+  .dica > .base {
+    align-self: stretch;
+    justify-content: space-between;
   }
-  .cartao > .texto {
-    line-height: 1.45;
-  }
-  .cartao > .feito {
-    display: grid;
-    gap: 0.4rem;
-    align-self: end;
-    margin-top: 0.4rem;
+  .indice button {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: var(--radius-item);
     font-size: 1rem;
-    font-weight: 600;
-    color: var(--color-texto);
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: left;
   }
-  @media (width >= 64rem) {
-    .cartao {
-      grid-template: auto auto 1fr / minmax(0, 1fr);
-      grid-auto-rows: auto;
-      gap: 0.5rem;
-    }
-    .cartao > svg {
-      grid-row: auto;
-    }
+  .indice span {
+    flex: none;
+    width: 1.1rem;
+    font-family: var(--font-titulo);
+    font-weight: 800;
+    color: var(--color-amarelo);
+  }
+  .indice button:hover {
+    background: var(--color-painel);
+  }
+  .indice [aria-current] {
+    background: var(--color-painel);
+    font-weight: 700;
+    color: var(--color-texto);
   }
 
   /* Os últimos sete dias, no início. */
@@ -1540,121 +2461,6 @@
   }
   .semana [data-praticou] > span {
     background: var(--color-verde);
-  }
-
-  /* Temas dos exercícios: ícone, nome e um traço por exercício. O último botão é a revisão. */
-  .temas {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.375rem;
-    margin-bottom: 1.1rem;
-  }
-  .temas > :last-child {
-    grid-column: span 2;
-  }
-  .tema {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.3rem;
-    width: 100%;
-    height: 100%;
-    min-height: 4rem;
-    padding: 0.45rem 0.25rem 0.5rem;
-    border-radius: var(--radius-item);
-    background: var(--color-fundo-escuro);
-    font-family: var(--font-titulo);
-    font-size: 0.75rem;
-    font-weight: 700;
-    line-height: 1.2;
-    white-space: nowrap;
-    color: var(--color-texto);
-    transition: background-color 0.12s;
-  }
-  .tema:hover,
-  .tema[aria-current] {
-    background: var(--color-painel);
-  }
-  .tema[aria-current] {
-    box-shadow: inset 0 0 0 3px var(--color-verde);
-  }
-  .tema > .icone {
-    width: 1.6rem;
-    height: 1.6rem;
-    color: var(--color-laranja);
-  }
-  .passos {
-    display: flex;
-    gap: 0.2rem;
-    width: 100%;
-    max-width: 4.25rem;
-    padding-inline: 0.3rem;
-  }
-  .passos > span {
-    flex: 1;
-    height: 0.25rem;
-    border-radius: 1rem;
-    background: rgb(255 255 255 / 0.2);
-  }
-  .passos > [data-feito] {
-    background: var(--color-verde);
-  }
-  .conta {
-    position: absolute;
-    top: 0.35rem;
-    right: 0.35rem;
-    min-width: 1.4rem;
-    padding-inline: 0.3rem;
-    border-radius: 1rem;
-    background: var(--color-laranja);
-    font-size: 0.8125rem;
-    font-weight: 800;
-    line-height: 1.4rem;
-    text-align: center;
-    color: var(--color-tinta);
-  }
-  @media (width < 56rem) {
-    /* O nome diz mais que o desenho. Sem ele, os nove botões cabem e o tabuleiro sobe. */
-    .temas {
-      margin-bottom: 0.9rem;
-    }
-    .tema {
-      min-height: 2.875rem;
-      gap: 0.35rem;
-      padding-block: 0.4rem;
-    }
-    .tema > .icone {
-      display: none;
-    }
-    .conta {
-      position: static;
-    }
-    .temas > :last-child .tema {
-      flex-direction: row;
-      gap: 0.5rem;
-    }
-  }
-  @media (width < 23rem) {
-    .temas {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .temas > :last-child {
-      grid-column: auto;
-    }
-  }
-  @media (width >= 56rem) {
-    .temas {
-      grid-template-columns: repeat(9, minmax(0, 1fr));
-      gap: 0.5rem;
-    }
-    .temas > :last-child {
-      grid-column: auto;
-    }
-    .tema {
-      font-size: clamp(0.75rem, 0.35rem + 0.6vw, 0.9375rem);
-    }
   }
 
   /* Passeio do cavalo: trama com o progresso, no início. */

@@ -1,39 +1,60 @@
+import { ArrowRight } from 'lucide-react'
+import { useState } from 'react'
 import { Cabeca } from '../componentes/Mesa'
 import { Tabuleiro, type Marca } from '../componentes/Tabuleiro'
 import { Texto } from '../componentes/Texto'
 import { DICAS } from '../dados/dicas'
-import { MENU } from './abas'
 
+/** Uma dica por vez: o desenho no tabuleiro, a ideia ao lado e onde treinar. */
 export function Dicas() {
+  const [i, setI] = useState(0)
+  const d = DICAS[i]
   return (
     <div className="miolo">
-      <Cabeca id="t-dicas" icone={MENU.dicas.icone} titulo="Dicas de mestre">
-        Leia uma por dia e tente usar no próximo jogo.
+      <Cabeca id="t-dicas" titulo="Dicas">
+        Leia uma e tente usar no próximo jogo.
       </Cabeca>
-      <ul className="grid gap-4 sm:grid-cols-2 min-[80rem]:grid-cols-3 min-[80rem]:gap-5">
-        {DICAS.map((d) => (
-          <li key={d.titulo} className="painel overflow-hidden">
-            {/* Só ilustração: o exemplo em texto logo abaixo diz o mesmo. */}
-            <div inert className="[&_.tabuleiro]:rounded-none">
-              <Tabuleiro
-                fen={d.fen}
-                rotulo={d.titulo}
-                marcas={Object.fromEntries((d.marcas ?? []).map((c) => [c, 'foco' as Marca]))}
-                setas={d.setas}
-              />
-            </div>
-            <div className="p-5">
-              <h2>{d.titulo}</h2>
-              <p className="mt-2.5">
-                <Texto>{d.texto}</Texto>
-              </p>
-              <p className="mt-2.5 font-semibold text-texto">
-                <Texto>{d.exemplo}</Texto>
-              </p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <div className="mesa dica">
+        {/* Só ilustração: o exemplo em texto diz o mesmo. */}
+        <div className="tab ponta-a-ponta" inert>
+          <Tabuleiro
+            fen={d.fen}
+            rotulo={d.titulo}
+            marcas={Object.fromEntries((d.marcas ?? []).map((c) => [c, 'foco' as Marca]))}
+            setas={d.setas}
+          />
+        </div>
+        <div className="topo" role="status">
+          <h2 className="maior">{d.titulo}</h2>
+          <p>
+            <Texto>{d.texto}</Texto>
+          </p>
+          <p>
+            <strong>
+              <Texto>{d.exemplo}</Texto>
+            </strong>
+          </p>
+        </div>
+        <div className="base">
+          <a href={d.treino.endereco} className="botao botao-verde botao-duplo">
+            <span>
+              Treinar esta ideia
+              <small>{d.treino.nome}</small>
+            </span>
+            <ArrowRight aria-hidden />
+          </a>
+          <ol className="indice" aria-label="Todas as dicas">
+            {DICAS.map((x, n) => (
+              <li key={x.titulo}>
+                <button type="button" aria-current={n === i ? 'true' : undefined} onClick={() => setI(n)}>
+                  <span aria-hidden="true">{n + 1}</span>
+                  {x.titulo}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
     </div>
   )
 }

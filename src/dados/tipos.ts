@@ -48,6 +48,8 @@ export type LicaoEspecial = {
   id: string
   peca: PieceSymbol
   nome: string
+  /** O lance em uma linha, para a lista. */
+  resumo: string
   frases: Texto[]
   desafio: Desafio
 }

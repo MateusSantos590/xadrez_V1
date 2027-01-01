@@ -1,20 +1,8 @@
 import { CircleCheck, CircleX, Lightbulb } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
+import type { Aba } from '../estado/aba'
 import { Retrato } from './Retrato'
-
-/** Arrumação padrão de toda tela com tabuleiro: enunciado, tabuleiro, resposta e botões. */
-export function Mesa({ topo, tabuleiro, base, acoes }: Record<'topo' | 'tabuleiro' | 'base' | 'acoes', ReactNode>) {
-  return (
-    <div className="mesa">
-      <div className="topo min-w-0">{topo}</div>
-      <div className="tab ponta-a-ponta">{tabuleiro}</div>
-      <div className="base min-w-0">
-        {base}
-        <div className="acoes">{acoes}</div>
-      </div>
-    </div>
-  )
-}
+import { Texto } from './Texto'
 
 export type Tom = 'neutro' | 'certo' | 'erro' | 'dica'
 const DESENHO = {
@@ -23,23 +11,109 @@ const DESENHO = {
   erro: <CircleX aria-hidden />,
   dica: <Lightbulb aria-hidden />,
 }
+const PALAVRA = { certo: 'Certo', erro: 'Ainda não', dica: 'Dica' }
+
+/** O veredito já diz "Certo": o texto que vem depois não repete. */
+const semEco = (texto: string) => texto.replace(/^Certo[:.!] (\[*)(.)/, (_, colchetes, letra) => colchetes + letra.toUpperCase())
 
 /**
- * Fala do professor. Leitores de tela anunciam cada mudança. No celular ela fica embaixo do tabuleiro: quando o
- * professor corrige, a fala entra na tela; quando a pessoa acerta, entra também o botão de seguir.
+ * Arrumação de toda tarefa com tabuleiro: o que fazer em cima, o tabuleiro, e embaixo o resultado colado ao botão.
+ * O resultado pinta a faixa inteira e diz em palavras o que a cor quer dizer.
  */
-export function Balao({ tom = 'neutro', children }: { tom?: Tom; children: ReactNode }) {
+export function Mesa({
+  topo,
+  tabuleiro,
+  tom = 'neutro',
+  palavra,
+  resposta,
+  lembrete,
+  extra,
+  acoes,
+}: {
+  topo: ReactNode
+  tabuleiro: ReactNode
+  tom?: Tom
+  /** Troca a palavra do veredito. */
+  palavra?: string
+  resposta?: ReactNode
+  /** Conselho que pode esperar: some quando há resposta e, em tela baixa, fica depois dos botões. */
+  lembrete?: ReactNode
+  extra?: ReactNode
+  acoes?: ReactNode
+}) {
+  const base = useRef<HTMLDivElement>(null)
+  const texto = typeof resposta === 'string' ? resposta : null
+  useEffect(() => {
+    // Em tela baixa o resultado nasce fora da vista: entra inteiro, com o botão, sem esconder o tabuleiro.
+    if (tom !== 'neutro') base.current?.scrollIntoView({ block: 'nearest' })
+  }, [tom, texto])
+  return (
+    <div className="mesa">
+      <div className="topo min-w-0">{topo}</div>
+      <div className="tab ponta-a-ponta">{tabuleiro}</div>
+      <div ref={base} className="base min-w-0" data-tom={tom}>
+        {/* Leitores de tela anunciam cada mudança. A chave reinicia a animação quando o tom muda. */}
+        <div role="status" className="resposta empty:hidden">
+          {resposta && (
+            <div key={tom} className="resultado">
+              {tom !== 'neutro' && (
+                <strong className="veredito">
+                  {DESENHO[tom]}
+                  {palavra ?? PALAVRA[tom]}
+                </strong>
+              )}
+              {texto !== null ? <Texto>{tom === 'certo' ? semEco(texto) : texto}</Texto> : resposta}
+            </div>
+          )}
+        </div>
+        {!resposta && lembrete && <p className="lembrete">{lembrete}</p>}
+        {extra}
+        <div className="acoes">{acoes}</div>
+      </div>
+    </div>
+  )
+}
+
+export type Titulo = {
+  aba: Aba
+  nome: string
+  /** Uma linha embaixo do nome: a regra da peça. */
+  regra?: string
+  figura?: ReactNode
+  /** A ideia nova, antes do pedido. */
+  texto?: ReactNode
+}
+
+/** Nome da tarefa e, na voz do professor, o que fazer. */
+export function Enunciado({ titulo: t, vivo, children }: { titulo: Titulo; vivo?: boolean; children?: ReactNode }) {
+  return (
+    <>
+      <div className="nome-da-tarefa">
+        {t.figura}
+        <div className="min-w-0">
+          <h1 id={`t-${t.aba}`} tabIndex={-1}>
+            {t.nome}
+          </h1>
+          {t.regra && <p>{t.regra}</p>}
+        </div>
+      </div>
+      <Balao vivo={vivo}>
+        {t.texto && <div>{t.texto}</div>}
+        {children && <div className="pedido">{children}</div>}
+      </Balao>
+    </>
+  )
+}
+
+/** Fala do professor. Com `vivo`, leitores de tela anunciam cada mudança. */
+export function Balao({ tom = 'neutro', vivo = true, children }: { tom?: Tom; vivo?: boolean; children: ReactNode }) {
   const fala = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const base = fala.current?.closest('.base')
-    if (tom === 'neutro' || !base) return
-    const alvo = tom === 'certo' ? (base.querySelector('.acoes') ?? fala.current) : fala.current
-    alvo!.scrollIntoView({ block: 'nearest' })
+    if (tom !== 'neutro' && fala.current?.closest('.base')) fala.current.scrollIntoView({ block: 'nearest' })
   }, [tom])
   return (
-    <div ref={fala} role="status" className="fala">
+    <div ref={fala} role={vivo ? 'status' : undefined} className="fala">
       <Retrato quem="professor" />
-      {/* a chave reinicia a animação quando o tom muda */}
       <div key={tom} className="balao" data-tom={tom}>
         {DESENHO[tom]}
         <div className="min-w-0 flex-1">{children}</div>
@@ -64,7 +138,7 @@ export function Barra({ feitas, total, rotulo }: { feitas: number; total: number
   )
 }
 
-/** Título da tela: ícone, nome, uma frase e, se houver, o placar do que já foi feito. */
+/** Título da tela: nome, uma frase e, se houver, o placar do que já foi feito. */
 export function Cabeca({
   id,
   icone,
@@ -73,7 +147,7 @@ export function Cabeca({
   placar,
 }: {
   id: string
-  icone: ReactNode
+  icone?: ReactNode
   titulo: string
   children?: ReactNode
   placar?: { feitas: number; total: number; texto: string; rotulo: string }
@@ -81,7 +155,7 @@ export function Cabeca({
   return (
     <div className="cabeca">
       <div>
-        <h1 id={id} tabIndex={-1} className="outline-none">
+        <h1 id={id} tabIndex={-1}>
           {icone}
           {titulo}
         </h1>
@@ -90,27 +164,11 @@ export function Cabeca({
       {placar && (
         <div className="placar">
           <p>
-            {placar.feitas} de {placar.total}
-            <span className="unidade"> {placar.texto}</span>
+            {placar.feitas} de {placar.total} {placar.texto}
           </p>
           <Barra feitas={placar.feitas} total={placar.total} rotulo={placar.rotulo} />
         </div>
       )}
     </div>
   )
-}
-
-/**
- * Ao trocar de tela, leva o foco ao título e, se ele tiver saído de vista, a rolagem também.
- * No celular o tabuleiro fica embaixo do enunciado: rola até os dois aparecerem juntos.
- */
-export function voltarAoTitulo(el: HTMLElement | null) {
-  if (!el) return
-  el.focus({ preventScroll: true })
-  const { top, bottom } = el.getBoundingClientRect()
-  const mesa = el.closest('.mesa')
-  const tabuleiro = mesa?.querySelector('.tab')?.getBoundingClientRect()
-  const empilhado = tabuleiro && tabuleiro.top >= bottom
-  if (top < 80 || bottom > innerHeight || (empilhado && tabuleiro.bottom > innerHeight - 64))
-    (mesa?.querySelector('.topo') ?? el).scrollIntoView({ block: 'start' })
 }
