@@ -64,15 +64,17 @@ const { PECAS_LICOES, ESPECIAIS } = await carregar('/src/dados/pecas.ts')
 const { criarJogo, comVezDe, sanPt } = await carregar('/src/xadrez/regras.ts')
 const { analisar } = await carregar('/src/xadrez/motor.ts')
 
-const navegador = await chromium.launch()
+// Cada computador arredonda a largura das letras de um jeito. Fixo aqui, para o resultado ser igual em todos.
+const navegador = await chromium.launch({ args: ['--font-render-hinting=none'] })
+const letrasLargas = await chromium.launch({ args: ['--font-render-hinting=full'] })
 const falhas = []
 const conferir = (ok, texto) => {
   console.log(`${ok ? 'ok   ' : 'FALHA'} ${texto}`)
   if (!ok) falhas.push(texto)
 }
 
-async function abrir({ aba, semente, salvo, silencioso, ...opcoes } = {}) {
-  const contexto = await navegador.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', ...opcoes })
+async function abrir({ aba, semente, salvo, silencioso, em = navegador, ...opcoes } = {}) {
+  const contexto = await em.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', ...opcoes })
   if (semente)
     await contexto.addInitScript((s) => {
       // A sorte fixa não alcança o worker. Sem ele, o site faz a conta na própria página, e isso também fica testado.
@@ -881,8 +883,15 @@ async function cabeNoCelular() {
     '#jogar/partida',
   ]
   await Promise.all(
-    [664, 844].map(async (height) => {
+    [
+      [664, navegador],
+      [844, navegador],
+      // Uma linha a mais de texto empurra o tabuleiro para fora da tela.
+      [664, letrasLargas],
+      [844, letrasLargas],
+    ].map(async ([height, em]) => {
       const p = await abrir({
+        em,
         viewport: { width: 390, height },
         salvo: { 'xadrez-facil:v1': { exercicios: [TEMAS[4].exercicios[0].id] } },
       })
@@ -914,7 +923,10 @@ async function cabeNoCelular() {
           await p.locator('#licoes .tabuleiro').waitFor()
           await medir(`${l.id} tela ${tela + 1}`)
         }
-      conferir(!cortados.length, `390x${height}: toda tarefa abre com o tabuleiro inteiro ${cortados.join(' | ')}`)
+      conferir(
+        !cortados.length,
+        `390x${height}${em === letrasLargas ? ', letras largas' : ''}: toda tarefa abre com o tabuleiro inteiro ${cortados.join(' | ')}`,
+      )
       await p.context().close()
     }),
   )
@@ -1253,6 +1265,7 @@ try {
   else for (const f of Object.values(fazer)) await f()
 } finally {
   await navegador.close()
+  await letrasLargas.close()
   await vite.close()
   servidor.close()
 }
