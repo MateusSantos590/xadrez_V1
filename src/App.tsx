@@ -20,7 +20,7 @@ const TELAS: Record<Aba, ComponentType<{ tarefa: string | null }>> = {
   exercicios: Exercicios,
   dicas: Dicas,
 }
-const NOME_DO_SITE = document.title
+const TITULO_DO_INICIO = typeof document === 'undefined' ? '' : document.title
 
 export function App() {
   const lugar = useLugar()
@@ -36,7 +36,7 @@ export function App() {
 
   const anterior = useRef(aba + tarefa)
   useEffect(() => {
-    document.title = aba === 'inicio' ? NOME_DO_SITE : `${MENU[aba].nome} | ${NOME_DO_SITE}`
+    document.title = aba === 'inicio' ? TITULO_DO_INICIO : `${MENU[aba].nome} | Xadrez Fácil`
     if (anterior.current === aba + tarefa) return
     anterior.current = aba + tarefa
     irAoTitulo(aba)

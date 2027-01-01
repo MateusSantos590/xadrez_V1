@@ -33,6 +33,7 @@ export function CartaoGlossario() {
       return () => ouvintes.delete(f)
     },
     () => aberto,
+    () => aberto,
   )
   const [titulo, explicacao] = GLOSSARIO[k]
   return (

@@ -59,6 +59,7 @@ export function useLugar(): Lugar {
       return () => window.removeEventListener('hashchange', f)
     },
     () => location.hash,
+    () => '',
   )
   return useMemo(() => lerEndereco(hash), [hash])
 }

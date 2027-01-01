@@ -89,7 +89,7 @@ export const ESPECIAIS: LicaoEspecial[] = [
     desafio: {
       id: 'especial-roque',
       fen: 'r3k2r/pppq1ppp/2npbn2/4p3/4P3/2NPBN2/PPPQ1PPP/R3K2R w KQkq - 0 1',
-      instrucao: 'Toque no rei e leve-o duas casas para o lado. Vale para a direita ou para a esquerda.',
+      instrucao: 'Toque no rei e leve-o duas casas para a direita ou para a esquerda.',
       objetivo: 'lance',
       solucao: ['e1g1'],
       tambem: ['e1c1'],

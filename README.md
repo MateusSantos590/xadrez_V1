@@ -21,16 +21,35 @@ O caminho sugerido é: seis peças, seis lições, a primeira partida, os três 
 ```bash
 npm install
 npm run dev      # desenvolvimento
-npm run build    # gera dist/index.html
 ```
 
-O build sai em um único arquivo, `dist/index.html`, com fontes e código embutidos. Ele abre com dois cliques.
+O mesmo código sai em três formas:
+
+| Comando | Pasta | Para quê |
+| --- | --- | --- |
+| `npm run build` | `dist` | Hospedar. A primeira tela já vem desenhada no HTML, o site abre sem internet depois da primeira visita e pode ser instalado no celular. |
+| `npm run build:arquivo` | `dist-arquivo` | Um único `index.html`, que abre com dois cliques e pode ir por e-mail ou pen drive. |
+| `npm run build:embutido` | `dist-embutido` | O mesmo arquivo, sem a política de segurança dentro da página. Só para plataformas que já aplicam a própria política e colocam scripts delas no HTML. |
 
 ## Publicar
 
-Envie a pasta `dist` para qualquer hospedagem de arquivos. Na Netlify e no Cloudflare Pages, os cabeçalhos de segurança vêm de `dist/_headers`. Na Vercel, vêm de `vercel.json`. Em outra hospedagem, copie os mesmos cabeçalhos para a configuração dela.
+### GitHub Pages
 
-`npm run build:embutido` gera `dist-embutido`, sem a política de segurança dentro da página. Use só em plataformas que já aplicam a própria política e colocam scripts delas no HTML.
+Uma vez só: no GitHub, abra **Settings > Pages** e, em **Source**, escolha **GitHub Actions**.
+
+Depois disso, cada mudança que chega à `main` é testada e vai para o ar sozinha, em `https://<usuário>.github.io/<repositório>/` (o fluxo está em `.github/workflows/site.yml`). Para publicar de novo sem mudar nada, use **Actions > Site > Run workflow**.
+
+O GitHub Pages não aceita cabeçalhos próprios. Por isso, lá o site pode ser aberto dentro de outra página, o que `_headers` e `vercel.json` impedem nas outras hospedagens. Como não há conta nem dado enviado, o risco é pequeno.
+
+### Outra hospedagem
+
+Envie a pasta `dist`. Na Netlify e no Cloudflare Pages, os cabeçalhos de segurança vêm de `dist/_headers`. Na Vercel, vêm de `vercel.json`. Em outra hospedagem, copie os mesmos cabeçalhos para a configuração dela.
+
+Com a variável `SITE_URL` (por exemplo, `https://exemplo.com/`), o build acrescenta o endereço e a imagem que aparecem quando alguém compartilha o link. No GitHub Pages isso é automático.
+
+### Como uma versão nova chega a quem já usa
+
+O site fica guardado no aparelho (`construcao/sw.js`). Com internet, abrir ou recarregar a página busca a versão nova; se a rede falhar ou demorar mais de 2,5 segundos, abre a guardada. O progresso fica no `localStorage` e não muda com a atualização.
 
 ## Segurança e privacidade
 
@@ -43,10 +62,10 @@ Envie a pasta `dist` para qualquer hospedagem de arquivos. Na Netlify e no Cloud
 
 ```bash
 npm test                          # regras, motor, revisão, dados salvos e todas as posições
-npm run build && npm run test:e2e # usa o site no navegador, do primeiro clique ao xeque-mate
+npm run build && npm run build:arquivo && npm run test:e2e # usa o site no navegador, do primeiro clique ao xeque-mate
 ```
 
-O segundo também confere acessibilidade (axe-core, WCAG AA), bloqueio de scripts estranhos e telas de 320 a 1440 px. Precisa do Playwright: `npm i -D playwright && npx playwright install chromium`.
+O segundo também confere acessibilidade (axe-core, WCAG AA), bloqueio de scripts estranhos, uso sem internet, troca de versão e telas de 320 a 1440 px. Os dois rodam sozinhos em cada pull request. Precisa do Playwright: `npm i -D playwright && npx playwright install chromium`.
 
 ## Onde fica cada coisa
 
@@ -57,8 +76,10 @@ O segundo também confere acessibilidade (axe-core, WCAG AA), bloqueio de script
 | `src/componentes` | `Tabuleiro.tsx`, usado no site inteiro, e as telas de tarefa montadas sobre ele |
 | `src/secoes` | Uma tela por arquivo. Nomes e ícones do menu ficam em `abas.tsx` |
 | `src/estado` | Aba aberta, progresso, partida em andamento e som |
+| `construcao` | O que o build faz além de juntar o código: primeira tela pronta, política de segurança e uso sem internet |
+| `public` | Ícones, manifesto de instalação e cabeçalhos para quem hospeda |
 | `arte` | O pôster "Salto contínuo" e a ideia visual por trás dele |
-| `scripts` | Geram a fonte das peças e o pôster |
+| `scripts` | Geram a fonte das peças, as fontes de texto reduzidas, os ícones, a prévia do link e o pôster |
 
 ### Criar um exercício
 

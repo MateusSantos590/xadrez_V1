@@ -1,0 +1,22 @@
+{
+  "name": "Xadrez Fácil",
+  "short_name": "Xadrez Fácil",
+  "description": "Aprenda xadrez jogando, do zero. Sem cadastro, e funciona sem internet.",
+  "lang": "pt-BR",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#272522",
+  "theme_color": "#272522",
+  "categories": ["education", "games"],
+  "icons": [
+    { "src": "./icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icones/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icones/mascara-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Jogar", "url": "./#jogar" },
+    { "name": "Exercícios", "url": "./#exercicios" }
+  ]
+}
