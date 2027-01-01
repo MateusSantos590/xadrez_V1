@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { DICAS } from '../src/dados/dicas'
+import { NIVEIS, NIVEL, coroasPor } from '../src/dados/niveis'
 import { PASSEIO } from '../src/dados/passeio'
-import { PARTIDA, REVISAO, lerEndereco } from '../src/estado/aba'
+import { PARTIDA, REVISAO, emFoco, lerEndereco } from '../src/estado/aba'
 import { validarPartida } from '../src/estado/partida'
 import {
   agendar,
@@ -10,11 +11,19 @@ import {
   paraRevisar,
   proximaAtividade,
   proximaRevisao,
+  proximoNivel,
   resumo,
   ultimosDias,
 } from '../src/estado/progresso'
-import { avisoDoProfessor, explicarMomento, porQueEBom, porQueEIlegal, porQueNaoEMate } from '../src/xadrez/explicar'
-import { escolherLance, melhorLance, vantagem } from '../src/xadrez/motor'
+import {
+  avisoDoProfessor,
+  explicarMomento,
+  explicarTropeco,
+  porQueEBom,
+  porQueEIlegal,
+  porQueNaoEMate,
+} from '../src/xadrez/explicar'
+import { conferirLance, escolherLance, melhorLance, vantagem } from '../src/xadrez/motor'
 import { atender } from '../src/xadrez/pedidos'
 import { FEN_INICIAL, criarJogo, descreverLance, placar, sanPt, verificarFim } from '../src/xadrez/regras'
 
@@ -60,15 +69,17 @@ describe('computador', () => {
   beforeAll(() => void vi.spyOn(performance, 'now').mockReturnValue(0))
   afterAll(() => void vi.restoreAllMocks())
 
-  it('médio dá mate em 1, captura a dama solta e não entrega a sua', () => {
-    expect(escolherLance(criarJogo('6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1'), 'medio')).toBe('Qd8#')
-    expect(escolherLance(criarJogo('rnb1kbnr/pppp1ppp/8/4p3/4P2q/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3'), 'medio')).toBe('Nxh4')
+  it('Dona Torre dá mate em 1, captura a dama solta e não entrega a sua', () => {
+    expect(escolherLance(criarJogo('6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1'), NIVEL.torre.forca)).toBe('Qd8#')
+    expect(escolherLance(criarJogo('rnb1kbnr/pppp1ppp/8/4p3/4P2q/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3'), NIVEL.torre.forca)).toBe(
+      'Nxh4',
+    )
     // Trocar dama por dama (Dxd8+) vale; o que não pode é ficar com material a menos depois da resposta.
     for (const sorte of [0.11, 0.37, 0.62, 0.89]) {
       let n = sorte
       const acaso = () => (n = (n * 7.13 + 0.31) % 1)
       const atacada = criarJogo('rnbqkbnr/ppp1pppp/8/3Q4/8/8/PPPP1PPP/RNB1KBNR w KQkq - 0 3')
-      atacada.move(escolherLance(atacada, 'medio', acaso)!)
+      atacada.move(escolherLance(atacada, NIVEL.torre.forca, acaso)!)
       expect(vantagem(atacada)).toBeGreaterThan(-200)
     }
   })
@@ -81,6 +92,81 @@ describe('computador', () => {
     expect(porQueEBom(solta, criarJogo(solta.fen()).move('exd5'))).toBe(
       'Captura o cavalo, que estava sem proteção. São 3 pontos de graça.',
     )
+  })
+})
+
+describe('pausa depois de um lance ruim', () => {
+  beforeAll(() => void vi.spyOn(performance, 'now').mockReturnValue(0))
+  afterAll(() => void vi.restoreAllMocks())
+  /** Confere o último lance. Devolve a explicação que aparece na tela, ou null quando a partida segue. */
+  const conferir = (lances: string[], fen = FEN_INICIAL) => {
+    const j = criarJogo(fen)
+    for (const l of lances) j.move(l)
+    const t = conferirLance(j)
+    expect(j.history().at(-1)).toBe(lances.at(-1))
+    return t && explicarTropeco(j.fen(), t.resposta)
+  }
+
+  it('para quando o lance entrega uma peça e mostra quem captura', () => {
+    expect(conferir(['e4', 'e5', 'Qh5', 'Nc6', 'Qxe5+'])).toEqual({
+      texto: 'O cavalo captura sua dama em e5, e você não consegue capturar de volta.',
+      de: 'c6',
+      para: 'e5',
+    })
+    // Protegida, mas vale bem mais do que quem captura.
+    expect(conferir(['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'd6', 'Qd3', 'Nf6', 'Qc4', 'a6', 'Qd5'])?.texto).toBe(
+      'O cavalo captura sua dama em d5. Você captura de volta, mas troca uma dama (9 pontos) por um cavalo (3 pontos).',
+    )
+  })
+  it('para quando a peça perdida é outra, e não a que andou', () => {
+    expect(conferir(['e4', 'e5', 'Bc4', 'd5', 'a3'])).toMatchObject({ para: 'c4' })
+  })
+  it('para antes do xeque-mate', () => {
+    expect(conferir(['f3', 'e5', 'g4'])).toEqual({
+      texto: 'A dama vai para h4 e dá xeque-mate: seu rei fica sem saída.',
+      de: 'd8',
+      para: 'h4',
+    })
+  })
+  it('para no ataque duplo com xeque', () => {
+    // O cavalo entra em c2 com xeque e ataca a torre de a1.
+    const t = conferir(['h3'], '4k3/pppppppp/8/8/1n6/8/PP1PPPPP/R3KBNR w - - 0 1')
+    expect(t).toMatchObject({ de: 'b4', para: 'c2' })
+    expect(t?.texto).toContain('dá xeque em c2')
+  })
+  it('deixa a partida seguir no que não é tropeço', () => {
+    expect(conferir(['e4'])).toBeNull()
+    // Troca justa: bispo por cavalo.
+    expect(conferir(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Bxc6'])).toBeNull()
+    // Deixou passar um mate, mas não perdeu nada.
+    expect(conferir(['e4', 'e5', 'Bc4', 'a6', 'Qf3', 'h6', 'a3'])).toBeNull()
+    // Perder só um peão não interrompe o jogo.
+    expect(conferir(['e4', 'e5', 'Nf3', 'Nc6', 'd3', 'Nf6', 'd4', 'a6', 'h3'])).toBeNull()
+  })
+  it('não culpa o aluno pela peça que já estava perdida', () => {
+    // O cavalo preto ataca o rei e a torre ao mesmo tempo: qualquer lance perde a torre.
+    expect(conferir(['Kd1'], '4k3/pppppppp/8/8/8/8/PPnPPPPP/R3KBNR w - - 0 1')).toBeNull()
+  })
+})
+
+describe('adversários', () => {
+  it('são seis, dois por grupo, e só com os iniciantes o professor interrompe', () => {
+    expect(NIVEIS.map((n) => n.id)).toEqual(['peao', 'cavalo', 'bispo', 'torre', 'dama', 'rei'])
+    for (const n of NIVEIS) expect(n.professor).toBe(n.grupo === 'Iniciante')
+  })
+  it('dão mais coroas a quem pede menos ajuda', () => {
+    expect([0, 1, 3, 4, 50].map(coroasPor)).toEqual([3, 2, 2, 1, 1])
+  })
+  it('o da vez é o primeiro que falta vencer', () => {
+    const p = (coroas: object) => interpretar({ jogos: Object.keys(coroas), coroas })
+    expect(proximoNivel(p({}))).toBe('peao')
+    expect(proximoNivel(p({ peao: 1, torre: 3 }))).toBe('cavalo')
+    expect(proximoNivel(p(Object.fromEntries(NIVEIS.map((n) => [n.id, 1]))))).toBe('rei')
+  })
+  it('coroa inventada não conta, e vitória sem coroa também não', () => {
+    const p = interpretar({ jogos: ['peao', 'torre'], coroas: { peao: 9, torre: 2, dragao: 3 } })
+    expect(p.coroas).toEqual({ torre: 2 })
+    expect(p.jogos).toEqual(['torre'])
   })
 })
 
@@ -137,13 +223,22 @@ describe('passeio do cavalo', () => {
 
 describe('partida salva', () => {
   it('só volta se puder ser refeita lance a lance e ainda não acabou', () => {
-    const boa = { humano: 'w', nivel: 'facil', lances: ['e4', 'e5'] }
+    const boa = { humano: 'w', nivel: 'peao', lances: ['e4', 'e5'], ajudas: 2 }
     expect(validarPartida(boa)).toEqual(boa)
+    // Partidas de quando só havia dois níveis continuam valendo.
+    expect(validarPartida({ humano: 'b', nivel: 'medio', lances: [] })).toEqual({
+      humano: 'b',
+      nivel: 'torre',
+      lances: [],
+      ajudas: 0,
+    })
+    expect(validarPartida({ ...boa, ajudas: -3 })?.ajudas).toBe(0)
     const ruins = [
       null,
       'e4',
       { ...boa, humano: 'x' },
       { ...boa, nivel: 'impossível' },
+      { ...boa, nivel: 'constructor' },
       { ...boa, lances: ['e4', 'e4'] },
       { ...boa, lances: Array(601).fill('Nf3') },
       { ...boa, lances: ['f3', 'e5', 'g4', 'Qh4#'] },
@@ -169,7 +264,7 @@ describe('explicações', () => {
   })
 })
 
-describe('avisos do professor no nível fácil', () => {
+describe('avisos do professor com os iniciantes', () => {
   /** Joga os lances em notação inglesa e devolve o aviso depois do último. */
   const avisar = (...lances: string[]) => {
     const j = criarJogo()
@@ -210,6 +305,12 @@ describe('endereços', () => {
     expect(lerEndereco(REVISAO)).toEqual({ aba: 'exercicios', tarefa: 'revisao' })
     expect(lerEndereco(PARTIDA)).toEqual({ aba: 'jogar', tarefa: 'partida' })
   })
+  it('escolher o adversário é lista, e a partida é tarefa', () => {
+    expect(emFoco(lerEndereco('#jogar/rei'))).toBe(false)
+    expect(emFoco(lerEndereco('#pecas/rei'))).toBe(true)
+    expect(emFoco(lerEndereco(PARTIDA))).toBe(true)
+    expect(emFoco(lerEndereco('#jogar'))).toBe(false)
+  })
   it('endereço inventado não quebra: volta para a lista ou para o início', () => {
     expect(lerEndereco('#nada')).toEqual({ aba: 'inicio', tarefa: null })
     expect(lerEndereco('#pecas/mate')).toEqual({ aba: 'pecas', tarefa: null })
@@ -219,7 +320,7 @@ describe('endereços', () => {
     let p = interpretar({})
     for (let a = proximaAtividade(p); a; a = proximaAtividade(p)) {
       const lugar = lerEndereco(a.endereco)
-      expect(lugar).toEqual({ aba: a.secao, tarefa: a.secao === 'jogar' ? null : a.id })
+      expect(lugar).toEqual({ aba: a.secao, tarefa: a.id === 'primeira-partida' ? null : a.id })
       const tipo = a.secao === 'jogar' ? 'jogos' : a.secao
       p = { ...p, [tipo]: [...p[tipo], a.id] }
     }
@@ -245,7 +346,7 @@ describe('progresso', () => {
       { parada: { licao: 'mate', tela: 99 } },
       { parada: { licao: 'inventada', tela: 1 } },
     ]
-    const vazio = { pecas: [], licoes: [], exercicios: [], jogos: [], revisao: {}, dias: [], parada: null }
+    const vazio = { pecas: [], licoes: [], exercicios: [], jogos: [], coroas: {}, revisao: {}, dias: [], parada: null }
     for (const lixo of lixos) expect(interpretar(lixo)).toEqual(vazio)
   })
   it('conta só atividades que existem', () => {
@@ -266,7 +367,7 @@ describe('progresso', () => {
     expect([um.proxima, dois.proxima - um.proxima]).toEqual([dia, 3 * dia])
     expect(proximaRevisao(dois, false, 5)).toEqual({ caixa: 0, proxima: 5 })
   })
-  it('sugere peças, lições, uma partida e só então os lances especiais e os exercícios', () => {
+  it('sugere peças, lições, uma partida, lances especiais, exercícios e, no fim, vencer os seis', () => {
     let p = interpretar({})
     const ordem: string[] = []
     for (let a = proximaAtividade(p); a; a = proximaAtividade(p)) {
@@ -274,7 +375,7 @@ describe('progresso', () => {
       const tipo = a.secao === 'jogar' ? 'jogos' : a.secao
       p = { ...p, [tipo]: [...p[tipo], a.id] }
     }
-    expect(ordem).toEqual(['pecas', 'licoes', 'jogar', 'pecas', 'exercicios'])
+    expect(ordem).toEqual(['pecas', 'licoes', 'jogar', 'pecas', 'exercicios', 'jogar'])
     expect(resumo(p).feitas).toBe(resumo(p).total)
   })
   it('só cobra na revisão o que a pessoa já aprendeu, e a partir do dia seguinte', () => {

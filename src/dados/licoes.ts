@@ -279,7 +279,7 @@ export const LICOES: Licao[] = [
         tipo: 'casa',
         titulo: 'Cuidado com o afogamento',
         texto:
-          'Aqui é a vez das pretas. O rei não está em xeque, mas também não tem nenhum lance permitido. Isso é afogamento: empate, mesmo com você ganhando de longe.',
+          'Aqui é a vez das pretas. O rei não está em xeque, mas não tem nenhum lance permitido. Isso é afogamento: a partida empata, mesmo com você ganhando.',
         fen: 'k7/2Q5/1K6/8/8/8/8/8 b - - 0 1',
         instrucao: 'Toque na peça branca que tirou todas as casas do rei cedo demais.',
         aceitas: ['c7'],

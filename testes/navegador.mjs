@@ -4,15 +4,22 @@
  * Uso: npm run build && npm run test:e2e
  * Para rodar só algumas cenas: "-- cenas menu,licoes". Para rodar em partes: acrescente "-- jogos" (partidas completas), "-- temas" (os exercícios) ou "-- cenas" (o resto).
  */
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import http from 'node:http'
 import { createRequire } from 'node:module'
-import { dirname, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createServer } from 'vite'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const URL_SITE = pathToFileURL(resolve(raiz, 'dist/index.html')).href
+const ARQUIVO = resolve(raiz, 'dist/index.html')
+// Por http, como na internet. Lendo do disco, o perfil temporário do teste às vezes recarrega com o localStorage vazio.
+const pagina = await readFile(ARQUIVO)
+const servidor = http.createServer((_, r) => r.setHeader('content-type', 'text/html; charset=utf-8').end(pagina))
+await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto))
+const URL_SITE = `http://127.0.0.1:${servidor.address().port}/`
 
 // Usa os próprios dados e o motor do site para saber o que esperar.
 const vite = await createServer({
@@ -47,7 +54,12 @@ async function abrir({ aba, semente, salvo, silencioso, ...opcoes } = {}) {
       window.setTimeout = (f, ms, ...resto) => original(f, ms / 15, ...resto)
     }, semente)
   if (salvo)
-    await contexto.addInitScript((s) => Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))), salvo)
+    await contexto.addInitScript((s) => {
+      // Só na primeira carga: recarregar precisa encontrar o que o site guardou.
+      if (localStorage.getItem('teste:preparado')) return
+      localStorage.setItem('teste:preparado', '1')
+      Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v)))
+    }, salvo)
   contexto.setDefaultTimeout(12_000)
   const p = await contexto.newPage()
   p.on('pageerror', (e) => conferir(false, `erro na página: ${e.message}`))
@@ -82,7 +94,6 @@ async function partidaCompleta(semente, querPromover) {
   let roque = false
   let promocao = false
   let destaques = true
-  let dicaNoXeque = false
   const lista = () => area.locator('.lances li button').allTextContents()
   for (let n = 0; n < 150 && !espelho.isGameOver(); n++) {
     const lances = espelho.moves({ verbose: true })
@@ -105,13 +116,6 @@ async function partidaCompleta(semente, querPromover) {
         notas.map((x) => lances.find((y) => y.san === x.san)).find((x) => x.piece === 'p' && bom(x.san))) ??
       null
     const lance = l || lances.find((x) => x.san === notas[0].san)
-    if (espelho.isCheck() && !dicaNoXeque) {
-      await area.getByRole('button', { name: 'Dica', exact: true }).click()
-      await area.locator('.setas').waitFor()
-      const aviso = await area.locator('.balao').first().textContent()
-      dicaNoXeque = aviso.includes('Xeque! Seu rei está em perigo') && / para |Roque/.test(aviso)
-      if (!dicaNoXeque) conferir(false, `dica em xeque sem texto: ${aviso}`)
-    }
     if (n % 4 === 0) {
       await casa(area, lance.from).click()
       const certo = [...new Set(lances.filter((x) => x.from === lance.from).map((x) => x.to))].sort()
@@ -119,6 +123,17 @@ async function partidaCompleta(semente, querPromover) {
       await casa(area, lance.from).click()
     }
     await lancar(area, lance)
+    // Contra um iniciante o professor pode parar o jogo. Aqui o lance é sempre de propósito.
+    const manter = area.getByRole('button', { name: 'Manter meu lance' })
+    const meios = espelho.history().length + 2
+    await p.waitForFunction(
+      (t) =>
+        document.querySelectorAll('#jogar .lances li button').length >= t ||
+        document.querySelector('#jogar [data-pausa], #jogar .fim'),
+      meios,
+      { timeout: 15000 },
+    )
+    if (await manter.isVisible()) await manter.click()
     roque ||= lance.isKingsideCastle() || lance.isQueensideCastle()
     promocao ||= !!lance.promotion
     espelho.move(lance)
@@ -133,13 +148,14 @@ async function partidaCompleta(semente, querPromover) {
   if (mate) conferir(fim.includes('Você venceu'), 'mensagem de vitória aparece')
   conferir(destaques, 'destaques iguais aos lances legais durante a partida')
   conferir(espelho.isGameOver(), `partida terminou: ${espelho.history().length} meios-lances, “${fim}”`)
-  await area.locator('.fim').getByRole('button', { name: 'Jogar de novo' }).click()
+  await area.locator('.fim').getByRole('button', { name: 'Ver tabuleiro' }).click()
+  await area.getByRole('button', { name: 'Jogar de novo' }).click()
   conferir(
     (await area.locator('[data-casa="e2"]').getAttribute('aria-label')).startsWith('Peão branco'),
     'jogar de novo volta à posição inicial',
   )
   await p.context().close()
-  return { mate, roque, promocao, dicaNoXeque }
+  return { mate, roque, promocao }
 }
 
 async function controlesDaPartida() {
@@ -186,10 +202,10 @@ async function controlesDaPartida() {
 
   // Abrir "Nova partida" não apaga a atual: só "Começar outra partida" faz isso
   await area.getByRole('button', { name: 'Nova partida' }).click()
-  await area.locator('.escolha', { hasText: 'Dona Torre' }).click()
+  await area.locator('.rosto', { hasText: 'Dona Torre' }).click()
   conferir(
     (await casa(area, 'd4').getAttribute('aria-label')).startsWith('Peão branco') &&
-      (await area.locator('.tab .nivel').textContent()) === 'nível fácil',
+      (await area.locator('.tab .nivel').textContent()) === 'nível 1',
     'escolher outro adversário não apaga a partida em andamento',
   )
   await area.getByRole('link', { name: 'Voltar à partida' }).click()
@@ -200,11 +216,11 @@ async function controlesDaPartida() {
     'recarregar retoma a partida',
   )
   await area.getByRole('button', { name: 'Nova partida' }).click()
-  await area.locator('.escolha', { hasText: 'Dona Torre' }).click()
+  await area.locator('.rosto', { hasText: 'Dona Torre' }).click()
   await area.getByRole('button', { name: 'Começar outra partida' }).click()
   conferir(
     (await casa(area, 'd4').getAttribute('aria-label')).includes('vazia') &&
-      (await area.locator('.tab .nivel').textContent()) === 'nível médio',
+      (await area.locator('.tab .nivel').textContent()) === 'nível 4',
     'começar partida limpa o tabuleiro e troca o nível',
   )
   // Lance impossível: explica em vez de só recusar
@@ -242,7 +258,7 @@ async function revisaoDaPartida() {
   })
   const area = p.locator('#jogar')
   await lancar(area, 'f3f7')
-  await area.locator('.fim').getByRole('button', { name: 'Rever meus erros' }).click()
+  await area.locator('.fim').getByRole('button', { name: 'Rever erros' }).click()
   const fala = area.getByText('você jogou a3')
   await fala.waitFor()
   conferir(
@@ -255,6 +271,183 @@ async function revisaoDaPartida() {
   await lancar(area, 'f3f7')
   conferir((await area.locator('.fim p').first().textContent()).includes('Você venceu'), 'dá para voltar ao erro e jogar melhor')
   await p.context().close()
+}
+
+/** Com o rei atacado, a dica entra no mesmo balão do aviso. */
+async function dicaNoXeque() {
+  const p = await abrir({
+    aba: 'jogar/partida',
+    salvo: { 'xadrez-facil:partida': { humano: 'w', nivel: 'peao', lances: ['e4', 'e5', 'd4', 'Bb4+'] } },
+  })
+  const area = p.locator('#jogar')
+  await area.getByRole('button', { name: 'Dica', exact: true }).click()
+  await area.locator('.setas').waitFor()
+  const texto = await area.locator('.balao').first().textContent()
+  conferir(
+    texto.includes('Xeque! Seu rei está em perigo') && / para /.test(texto),
+    `em xeque, a dica aparece junto do aviso: ${texto.slice(0, 110)}`,
+  )
+  await p.context().close()
+}
+
+/** Contra um iniciante, o professor para o jogo quando o lance perde uma peça, e a pessoa decide. */
+async function pausaDoProfessor() {
+  const salvo = (nivel, lances) => ({ 'xadrez-facil:partida': { humano: 'w', nivel, lances } })
+  const abertura = ['e4', 'e5', 'Qh5', 'Nc6']
+  const p = await abrir({ aba: 'jogar/partida', salvo: salvo('peao', abertura) })
+  const area = p.locator('#jogar')
+  const lances = () => area.locator('.lances li button').count()
+  const tentar = area.getByRole('button', { name: 'Tentar de novo' })
+  await lancar(area, 'h5e5')
+  await tentar.waitFor()
+  conferir(
+    (await area.locator('.balao').first().textContent()).includes('O cavalo captura sua dama em e5') &&
+      (await area.locator('.setas [data-tom="ruim"]').count()) === 1 &&
+      (await casa(area, 'e5').locator('[data-tipo="duvida"]').isVisible()),
+    'lance que perde a dama: o jogo para, mostra quem captura e diz por quê',
+  )
+  await p.waitForTimeout(1200)
+  conferir((await lances()) === 5 && !(await area.locator('[data-minha]').count()), 'na pausa o computador espera a decisão')
+
+  await p.reload()
+  await tentar.waitFor()
+  conferir((await lances()) === 5, 'recarregar durante a pausa volta à mesma pergunta')
+
+  await tentar.click()
+  conferir(
+    (await casa(area, 'h5').getAttribute('aria-label')).startsWith('Dama branca') &&
+      (await lances()) === 4 &&
+      (await area.getByText('Seu lance voltou').isVisible()),
+    'tentar de novo devolve só o lance do aluno',
+  )
+  await lancar(area, 'g1f3')
+  await area.locator('.balao', { hasText: 'O computador jogou' }).waitFor()
+  conferir((await lances()) === 6, 'lance bom segue sem pausa')
+  await p.context().close()
+
+  const q = await abrir({ aba: 'jogar/partida', salvo: salvo('cavalo', abertura) })
+  const outra = q.locator('#jogar')
+  await lancar(outra, 'h5e5')
+  await outra.getByRole('button', { name: 'Manter meu lance' }).click()
+  await q.waitForFunction(() => document.querySelectorAll('#jogar .lances li button').length === 6)
+  conferir((await outra.locator('[data-pausa]').count()) === 0, 'manter meu lance: a partida continua dali')
+  await q.context().close()
+
+  const r = await abrir({ aba: 'jogar/partida', salvo: salvo('bispo', abertura) })
+  await lancar(r.locator('#jogar'), 'h5e5')
+  await r.waitForFunction(() => document.querySelectorAll('#jogar .lances li button').length === 6)
+  conferir((await r.locator('#jogar [data-pausa]').count()) === 0, 'do nível 3 em diante não há pausa')
+  await r.context().close()
+
+  for (const [width, height] of [
+    [320, 640],
+    [390, 664],
+    [390, 844],
+  ]) {
+    const c = await abrir({ aba: 'jogar/partida', viewport: { width, height }, salvo: salvo('peao', abertura) })
+    await lancar(c.locator('#jogar'), 'h5e5')
+    await c.locator('#jogar .decisao').waitFor()
+    await c.waitForTimeout(200)
+    const m = await c.evaluate(() => {
+      const caixa = (e) => document.querySelector(`#jogar ${e}`).getBoundingClientRect()
+      const botoes = [...document.querySelectorAll('#jogar .decisao .botao')].map((b) => b.getBoundingClientRect())
+      return {
+        sobe: caixa('.tabuleiro').top - caixa('.foco-topo').bottom,
+        pe: Math.max(...botoes.map((b) => b.bottom)),
+        direita: Math.max(...botoes.map((b) => b.right)),
+        menor: Math.min(...botoes.map((b) => Math.min(b.width, b.height))),
+      }
+    })
+    conferir(
+      m.sobe >= -1 && m.pe <= height && m.direita <= width && m.menor >= 44,
+      `${width}x${height}: a pausa mostra tabuleiro, motivo e botões juntos ${JSON.stringify(m)}`,
+    )
+    await c.context().close()
+  }
+}
+
+/** Os seis adversários: quem vem marcado, o que a vitória vale e para onde ela leva. */
+async function niveis() {
+  const quaseMate = ['e4', 'e5', 'Bc4', 'a6', 'Qf3', 'h6', 'a3', 'b6']
+  const p = await abrir({
+    aba: 'jogar/partida',
+    salvo: { 'xadrez-facil:partida': { humano: 'w', nivel: 'facil', lances: quaseMate } },
+  })
+  const area = p.locator('#jogar')
+  const coroas = (lugar) => lugar.locator('.coroas [data-tem]').count()
+  const marcado = () => area.locator('.ficha .nome').textContent()
+  await area.getByRole('button', { name: 'Desfazer lance' }).click()
+  await lancar(area, 'f3f7')
+  await area.locator('.fim').waitFor()
+  conferir((await coroas(area.locator('.fim'))) === 2, 'vitória com uma ajuda vale duas coroas')
+  await area.locator('.fim').getByRole('button', { name: 'Enfrentar Potrinho' }).click()
+  conferir(
+    (await area.locator('.onde .nivel').textContent()) === 'nível 2' &&
+      (await casa(area, 'f2').getAttribute('aria-label')).startsWith('Peão branco'),
+    'depois da vitória, um toque começa a partida contra o próximo adversário',
+  )
+
+  await p.evaluate((l) => {
+    localStorage.setItem('xadrez-facil:partida', JSON.stringify({ humano: 'w', nivel: 'peao', lances: l, ajudas: 0 }))
+  }, quaseMate)
+  await p.reload()
+  await lancar(area, 'f3f7')
+  await area.locator('.fim').waitFor()
+  conferir((await guardado(p)).coroas.peao === 3, 'vencer de novo sem ajuda completa as três coroas')
+  await area.locator('.fim').getByRole('button', { name: 'Ver tabuleiro' }).click()
+  await area.getByRole('button', { name: 'Nova partida' }).click()
+  conferir(
+    (await marcado()) === 'Potrinho' && (await coroas(area.locator('.rosto').first())) === 3,
+    'a tela de escolha mostra as coroas e já marca quem falta vencer',
+  )
+
+  await area.locator('.rosto', { hasText: 'Potrinho' }).click()
+  await p.keyboard.press('ArrowRight')
+  conferir((await marcado()) === 'Bispo Tomé', 'as setas do teclado andam pelos adversários')
+
+  await abrirEndereco(p, '#inicio')
+  await p.locator('.etapa', { hasText: 'Seis adversários' }).locator('summary').click()
+  await p.locator('.parada', { hasText: 'Dona Torre' }).click()
+  await p.waitForFunction(() => location.hash === '#jogar/torre')
+  await area.locator('.ficha .nome', { hasText: 'Dona Torre' }).waitFor()
+  conferir(
+    (await area.locator('#nivel-torre').isChecked()) && (await p.locator('.menu').isVisible()),
+    'pelo caminho, a parada abre a escolha com aquele adversário marcado',
+  )
+  await p.context().close()
+}
+
+/** O README promete que o arquivo abre com dois cliques: a partida precisa sobreviver a recarregar e a fechar o navegador. */
+async function abertoDoDisco() {
+  const perfil = await mkdtemp(join(tmpdir(), 'xadrez-facil-'))
+  const endereco = pathToFileURL(ARQUIVO).href
+  const entrar = () =>
+    chromium.launchPersistentContext(perfil, { viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
+  const lances = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('xadrez-facil:partida') ?? '{}').lances?.length ?? 0)
+  try {
+    let c = await entrar()
+    let p = c.pages()[0]
+    await p.goto(`${endereco}#jogar`)
+    const area = p.locator('#jogar')
+    await area.getByRole('button', { name: 'Começar partida' }).click()
+    await lancar(area, 'e2e4')
+    await area.locator('.balao', { hasText: 'O computador jogou' }).waitFor()
+    await p.reload()
+    await area.locator('.balao', { hasText: 'Sua partida continua' }).waitFor()
+    const recarregou = await lances(p)
+    await c.close()
+    c = await entrar()
+    p = c.pages()[0]
+    await p.goto(`${endereco}#jogar/partida`)
+    await p.locator('#jogar .balao', { hasText: 'Sua partida continua' }).waitFor()
+    conferir(
+      recarregou === 2 && (await lances(p)) === 2,
+      'aberto do disco, a partida sobrevive a recarregar e a fechar o navegador',
+    )
+    await c.close()
+  } finally {
+    await rm(perfil, { recursive: true, force: true })
+  }
 }
 
 /** A política de segurança precisa estar na página pronta e barrar o que não é do site. */
@@ -331,6 +524,18 @@ async function acessibilidade() {
       await p.locator('#jogar .setas').waitFor()
       await p.getByText('Como ler os lances e a barra').click()
       await olhar('partida com dica')
+      await p.evaluate(() => {
+        const lances = ['e4', 'e5', 'Qh5', 'Nc6']
+        localStorage.setItem('xadrez-facil:partida', JSON.stringify({ humano: 'w', nivel: 'peao', lances }))
+        localStorage.setItem('xadrez-facil:v1', JSON.stringify({ jogos: ['peao'], coroas: { peao: 2 } }))
+      })
+      await p.reload()
+      await p.evaluate(regras)
+      await lancar(p.locator('#jogar'), 'h5e5')
+      await p.locator('#jogar .decisao').waitFor()
+      await olhar('pausa do professor')
+      await abrirEndereco(p, '#jogar')
+      await olhar('escolha com coroas')
       conferir(!texto.length, `${width}px: sem falhas de acessibilidade WCAG AA nas 6 abas e nas tarefas ${texto.join(' | ')}`)
       await p.context().close()
     }),
@@ -394,7 +599,7 @@ async function menu() {
   await irPara(p, 'inicio')
   conferir(
     noTema.includes(`1 de ${TEMAS[0].exercicios.length} resolvidos`) &&
-      (await p.locator('#inicio').getByText('1 de 51 atividades feitas').isVisible()),
+      (await p.locator('#inicio').getByText('1 de 57 atividades feitas').isVisible()),
     'a lista e o início mostram o progresso',
   )
   await irPara(p, 'exercicios')
@@ -516,10 +721,13 @@ async function exercicios() {
   await lancar(fim, EXERCICIOS.at(-1).solucao[0])
   await fim.locator('[data-minha]').first().waitFor()
   await lancar(fim, EXERCICIOS.at(-1).solucao[2])
-  const jogarAgora = fim.getByRole('link', { name: 'Jogar uma partida' })
+  const jogarAgora = fim.getByRole('link', { name: 'Próximo passo: Partida contra Peãozinho' })
   await jogarAgora.waitFor()
   await irPara(q, 'exercicios')
-  conferir(await fim.getByText(`${todos.length} de ${todos.length} resolvidos`).isVisible(), 'terminar tudo leva à partida')
+  conferir(
+    await fim.getByText(`${todos.length} de ${todos.length} resolvidos`).isVisible(),
+    'terminar os exercícios leva ao primeiro adversário',
+  )
   await q.context().close()
 }
 
@@ -704,7 +912,8 @@ async function primeiraVisita() {
   // No dia seguinte, o que foi aprendido volta como revisão
   const q = await abrir({ salvo: { 'xadrez-facil:v1': { pecas: ['rei', 'dama'] } } })
   await q.getByRole('link', { name: /Revisar 2 cartões/ }).click()
-  conferir(await q.getByText('Faltam 2 cartões').isVisible(), 'o início leva direto à revisão do que foi aprendido')
+  await q.getByText('Faltam 2 cartões').waitFor()
+  conferir(true, 'o início leva direto à revisão do que foi aprendido')
   await q.getByRole('link', { name: 'Sair', exact: true }).click()
   await q.locator('#inicio').waitFor()
   conferir(await q.locator('.menu').isVisible(), 'sair da revisão volta para onde a pessoa estava')
@@ -865,7 +1074,6 @@ try {
     const algum = (o) => r.some((x) => x[o])
     conferir(algum('mate'), 'venceu o computador com xeque-mate jogando pela tela')
     conferir(algum('roque'), 'fez o roque em uma partida')
-    conferir(algum('dicaNoXeque'), 'em xeque, a dica aparece junto do aviso')
     conferir(algum('promocao'), 'promoveu um peão em uma partida')
   }
   const golpe1 = () => revisaoDosGolpes(0)
@@ -878,6 +1086,10 @@ try {
     controlesDaPartida,
     menu,
     revisaoDaPartida,
+    dicaNoXeque,
+    pausaDoProfessor,
+    niveis,
+    abertoDoDisco,
     seguranca,
     acessibilidade,
     exercicios,
@@ -901,6 +1113,7 @@ try {
 } finally {
   await navegador.close()
   await vite.close()
+  servidor.close()
 }
 console.log(falhas.length ? `\n${falhas.length} falha(s)` : '\nTudo certo.')
 process.exit(falhas.length ? 1 : 0)

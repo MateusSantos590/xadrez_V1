@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { EXERCICIOS, TEMAS } from '../dados/exercicios'
 import { LICOES } from '../dados/licoes'
+import { NIVEIS, ehNivel, type NivelId } from '../dados/niveis'
 import { ESPECIAIS, PECAS_LICOES } from '../dados/pecas'
 import { REVISAO, type Cartao } from '../dados/revisao'
 import { gravarJson, lerJson } from './guardar'
@@ -11,7 +12,10 @@ export type Progresso = {
   pecas: string[]
   licoes: string[]
   exercicios: string[]
+  /** A primeira partida e os adversários já vencidos. */
   jogos: string[]
+  /** Melhor vitória contra cada adversário, de 1 a 3 coroas. */
+  coroas: Partial<Record<NivelId, number>>
   revisao: Record<string, Revisao>
   /** Dias em que houve alguma atividade, no formato 2027-01-31. */
   dias: string[]
@@ -22,7 +26,16 @@ export type Progresso = {
 type Tipo = 'pecas' | 'licoes' | 'exercicios' | 'jogos'
 
 export const CHAVE = 'xadrez-facil:v1'
-const VAZIO: Progresso = { pecas: [], licoes: [], exercicios: [], jogos: [], revisao: {}, dias: [], parada: null }
+const VAZIO: Progresso = {
+  pecas: [],
+  licoes: [],
+  exercicios: [],
+  jogos: [],
+  coroas: {},
+  revisao: {},
+  dias: [],
+  parada: null,
+}
 
 const DIA = 86_400_000
 const DIAS_GUARDADOS = 60
@@ -73,6 +86,13 @@ export const CAMINHO: Etapa[] = [
     secao: 'exercicios',
     itens: nomear(EXERCICIOS),
   },
+  {
+    nome: 'Seis adversários',
+    texto: 'Vença do Peãozinho ao Rei Otto',
+    tipo: 'jogos',
+    secao: 'jogar',
+    itens: nomear(NIVEIS),
+  },
 ]
 const itensDe = (tipo: Tipo) => CAMINHO.filter((e) => e.tipo === tipo).flatMap((e) => e.itens)
 
@@ -82,13 +102,17 @@ const itensDe = (tipo: Tipo) => CAMINHO.filter((e) => e.tipo === tipo).flatMap((
  */
 export function interpretar(dados: unknown): Progresso {
   const d = (dados && typeof dados === 'object' ? dados : {}) as Record<string, unknown>
-  const p: Progresso = { ...VAZIO, revisao: {} }
+  const p: Progresso = { ...VAZIO, coroas: {}, revisao: {} }
+  const coroas = (d.coroas && typeof d.coroas === 'object' ? d.coroas : {}) as Record<string, unknown>
+  for (const { id } of NIVEIS)
+    if (Object.hasOwn(coroas, id) && [1, 2, 3].includes(coroas[id] as number)) p.coroas[id] = coroas[id] as number
   for (const tipo of ['pecas', 'licoes', 'exercicios', 'jogos'] as const) {
     const salvos = d[tipo]
     if (Array.isArray(salvos))
       p[tipo] = itensDe(tipo)
         .map((i) => i.id)
-        .filter((id) => salvos.includes(id))
+        // "rei" é uma peça em `pecas` e um adversário em `jogos`: só no segundo caso quem manda é a coroa.
+        .filter((id) => (tipo === 'jogos' && ehNivel(id) ? !!p.coroas[id] : salvos.includes(id)))
   }
   if (Array.isArray(d.dias))
     p.dias = [...new Set(d.dias.filter((x): x is string => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x)))]
@@ -163,6 +187,17 @@ export function concluir(tipo: Tipo, id: string) {
   })
 }
 
+/** Vitória contra um adversário. Só a melhor fica: jogar de novo nunca tira coroa. */
+export function vencer(nivel: NivelId, coroas: number) {
+  registrar({
+    jogos: atual.jogos.includes(nivel) ? atual.jogos : [...atual.jogos, nivel],
+    coroas: { ...atual.coroas, [nivel]: Math.max(coroas, atual.coroas[nivel] ?? 0) },
+  })
+}
+
+/** O adversário da vez: o primeiro que ainda não foi vencido, ou o último, quando todos já foram. */
+export const proximoNivel = (p: Progresso): NivelId => (NIVEIS.find((n) => !p.coroas[n.id]) ?? NIVEIS.at(-1)!).id
+
 export const lembrarTela = (licao: string, tela: number) => salvar({ ...atual, parada: tela ? { licao, tela } : null })
 
 /** Os últimos sete dias, do mais antigo até hoje. */
@@ -206,12 +241,6 @@ export function paraRevisar(p: Progresso, agora = Date.now()): Cartao[] {
   )
 }
 
-/** O mesmo, só de uma aba. */
-export function resumoDe(p: Progresso, tipo: Tipo) {
-  const itens = itensDe(tipo)
-  return { feitas: itens.filter((i) => p[tipo].includes(i.id)).length, total: itens.length }
-}
-
 /** Quantas atividades existem e quantas já foram feitas, no site todo. */
 export function resumo(p: Progresso) {
   let feitas = 0
@@ -227,7 +256,14 @@ export function resumo(p: Progresso) {
 export function proximaAtividade(p: Progresso) {
   for (const { tipo, secao, itens } of CAMINHO) {
     const item = itens.find((i) => !p[tipo].includes(i.id))
-    if (item) return { secao, id: item.id, nome: item.nome, endereco: secao === 'jogar' ? '#jogar' : `#${secao}/${item.id}` }
+    if (!item) continue
+    const adversario = secao === 'jogar' && ehNivel(item.id)
+    return {
+      secao,
+      id: item.id,
+      nome: adversario ? `Partida contra ${item.nome}` : item.nome,
+      endereco: secao !== 'jogar' || adversario ? `#${secao}/${item.id}` : '#jogar',
+    }
   }
   return null
 }

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { NIVEL, type NivelId } from '../src/dados/niveis'
 import { escolherLance } from '../src/xadrez/motor'
 import { criarJogo, placar, verificarFim } from '../src/xadrez/regras'
 
@@ -8,21 +9,27 @@ const sorte = (semente: number) => () => {
 }
 
 /**
- * Médio contra Fácil, com a sorte fixada. Cada arquivo partidas-N roda duas
- * partidas (uma de cada cor), para o vitest poder rodá-las em paralelo.
+ * Dois níveis vizinhos jogam entre si, trocando de cor a cada partida e com a sorte fixada.
+ * Os arquivos partidas-N dividem os pares, para o vitest poder rodá-los em paralelo.
  */
-export function compararNiveis(semente: number) {
+export function compararNiveis(fraco: NivelId, forte: NivelId, partidas: number, semente: number) {
   // Relógio parado: o motor nunca corta a busca por tempo, e o resultado não depende da máquina.
   beforeAll(() => void vi.spyOn(performance, 'now').mockReturnValue(0))
   afterAll(() => void vi.restoreAllMocks())
-  it.each(['w', 'b'] as const)('médio (%s) supera fácil só com lances permitidos', { timeout: 120_000 }, (medio) => {
+  it(`${NIVEL[forte].nome} ganha de ${NIVEL[fraco].nome} em ${partidas} partidas`, { timeout: 120_000 }, () => {
     const acaso = sorte(semente)
-    const j = criarJogo()
-    while (!verificarFim(j) && j.history().length < 160)
-      j.move(escolherLance(j, j.turn() === medio ? 'medio' : 'facil', acaso)!)
-    const fim = verificarFim(j)
-    const { saldoBrancas } = placar([], j)
-    if (fim?.tipo === 'mate') expect(fim.vencedor).toBe(medio)
-    else expect(medio === 'w' ? saldoBrancas : -saldoBrancas).toBeGreaterThan(4)
+    let pontos = 0
+    for (let n = 0; n < partidas; n++) {
+      const cor = n % 2 ? 'b' : 'w'
+      const j = criarJogo()
+      while (!verificarFim(j) && j.history().length < 160)
+        j.move(escolherLance(j, NIVEL[j.turn() === cor ? forte : fraco].forca, acaso)!)
+      const fim = verificarFim(j)
+      const saldo = placar([], j).saldoBrancas * (cor === 'w' ? 1 : -1)
+      // Vitória vale 1 e empate vale meio. Partida que ficou longa demais é decidida pelo material.
+      if (fim ? fim.tipo === 'mate' && fim.vencedor === cor : saldo > 4) pontos += 1
+      else if (fim ? fim.tipo !== 'mate' : Math.abs(saldo) <= 4) pontos += 0.5
+    }
+    expect(pontos / partidas).toBeGreaterThanOrEqual(0.7)
   })
 }

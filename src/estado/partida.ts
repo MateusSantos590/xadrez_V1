@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { criarJogo, FEN_INICIAL, verificarFim, type Color, type Move } from '../xadrez/regras'
-import type { Nivel } from '../xadrez/motor'
+import { ehNivel, type NivelId } from '../dados/niveis'
+import type { Forca, Tropeco } from '../xadrez/motor'
 import { pensar } from '../xadrez/pensador'
 import { gravarJson, lerJson } from './guardar'
 
 /** Tempo mínimo da resposta, para o computador parecer uma pessoa pensando. */
 const RESPOSTA_MS = 600
+/** A pausa espera a peça pousar: interromper no meio do movimento assusta. */
+const PAUSA_MS = 350
 
 function montar(inicio: string, lances: string[]) {
   const jogo = criarJogo(inicio)
@@ -13,13 +16,26 @@ function montar(inicio: string, lances: string[]) {
   return jogo
 }
 
-/** Uma partida contra o computador. Com `esperar`, ele não joga ainda (o aluno está escolhendo as peças). */
-export function usePartida(humano: Color, nivel: Nivel, inicio = FEN_INICIAL, lancesIniciais: string[] = [], esperar = false) {
-  const [jogo, setJogo] = useState(() => montar(inicio, lancesIniciais))
+type Opcoes = {
+  humano: Color
+  forca: Forca
+  inicio?: string
+  /** Lances de uma partida guardada. */
+  lances?: string[]
+  /** O computador ainda não joga: a pessoa está escolhendo o adversário. */
+  esperar?: boolean
+  /** Conferir cada lance do aluno antes de responder e parar quando ele perde uma peça. */
+  conferir?: boolean
+}
+
+/** Uma partida contra o computador. */
+export function usePartida({ humano, forca, inicio = FEN_INICIAL, lances = [], esperar = false, conferir = false }: Opcoes) {
+  const [jogo, setJogo] = useState(() => montar(inicio, lances))
   // O chess.js altera o próprio objeto; este contador avisa o React que algo mudou.
   const [versao, setVersao] = useState(0)
-  const nivelAtual = useRef(nivel)
-  useEffect(() => void (nivelAtual.current = nivel), [nivel])
+  const [parada, setParada] = useState<{ lances: string[]; tropeco: Tropeco } | null>(null)
+  /** Lances da partida no momento em que o aluno disse "manter": ali o professor não pergunta de novo. */
+  const [mantidos, setMantidos] = useState<string[] | null>(null)
 
   const visao = useMemo(() => {
     const historico = jogo.history({ verbose: true })
@@ -41,22 +57,40 @@ export function usePartida(humano: Color, nivel: Nivel, inicio = FEN_INICIAL, la
     setVersao((v) => v + 1)
   }, [])
 
-  const pensando = !esperar && !visao.fim && visao.vez !== humano
+  const tropeco = parada?.lances === visao.lances ? parada.tropeco : null
+  const pensando = !esperar && !visao.fim && visao.vez !== humano && !tropeco
+  const confere = conferir && visao.lances.length > 0 && mantidos !== visao.lances
   useEffect(() => {
     if (!pensando) return
     let valendo = true
     const comeco = performance.now()
-    pensar({ tipo: 'jogar', nivel: nivelAtual.current, inicio, lances: visao.lances }).then((san) => {
-      const resta = Math.max(0, RESPOSTA_MS - (performance.now() - comeco))
-      setTimeout(() => valendo && san && mexer(() => jogo.move(san)), resta)
-    })
+    const depois = (minimo: number, f: () => void) =>
+      setTimeout(() => valendo && f(), Math.max(0, minimo - (performance.now() - comeco)))
+    const partida = { inicio, lances: visao.lances }
+    void (async () => {
+      const erro = confere && (await pensar({ tipo: 'conferir', ...partida }))
+      if (erro) return depois(PAUSA_MS, () => setParada({ lances: visao.lances, tropeco: erro }))
+      if (!valendo) return
+      const san = await pensar({ tipo: 'jogar', forca, ...partida })
+      if (san) depois(RESPOSTA_MS, () => mexer(() => jogo.move(san)))
+    })()
     return () => void (valendo = false)
-  }, [pensando, jogo, inicio, visao.lances, mexer])
+  }, [pensando, confere, forca, jogo, inicio, visao.lances, mexer])
 
   return {
     jogo,
     ...visao,
     pensando,
+    /** O lance que acabou de ser jogado perde uma peça, e o computador espera a decisão do aluno. */
+    tropeco,
+    manter: () => {
+      setMantidos(visao.lances)
+      setParada(null)
+    },
+    /** A resposta do computador veio depois de um lance que o aluno quis manter. */
+    manteve: !!mantidos && mantidos.length === visao.lances.length - 1 && mantidos.every((l, i) => l === visao.lances[i]),
+    /** Tira só o lance que está em discussão. */
+    tentarDeNovo: () => mexer(() => jogo.undo()),
     jogar: (l: Move) => mexer(() => jogo.move({ from: l.from, to: l.to, promotion: l.promotion })),
     /** Volta até a última vez do aluno: o lance dele e, se houve, a resposta. */
     desfazer: () =>
@@ -76,21 +110,24 @@ export function usePartida(humano: Color, nivel: Nivel, inicio = FEN_INICIAL, la
 }
 
 const CHAVE = 'xadrez-facil:partida'
-export type PartidaSalva = { humano: Color; nivel: Nivel; lances: string[] }
+export type PartidaSalva = { humano: Color; nivel: NivelId; lances: string[]; ajudas: number }
+/** Como os dois primeiros adversários eram gravados antes de existirem seis. */
+const NOMES_ANTIGOS: Record<string, NivelId> = { facil: 'peao', medio: 'torre' }
 
 /** Só aceita uma partida que o chess.js consiga refazer lance a lance, e que ainda não acabou. */
 export function validarPartida(d: unknown): PartidaSalva | null {
   if (!d || typeof d !== 'object') return null
-  const { humano, nivel, lances } = d as Record<string, unknown>
+  const { humano, nivel: salvo, lances, ajudas } = d as Record<string, unknown>
+  const nivel = typeof salvo === 'string' && Object.hasOwn(NOMES_ANTIGOS, salvo) ? NOMES_ANTIGOS[salvo] : salvo
   if (humano !== 'w' && humano !== 'b') return null
-  if (nivel !== 'facil' && nivel !== 'medio') return null
+  if (!ehNivel(nivel)) return null
   if (!Array.isArray(lances) || lances.length > 600 || !lances.every((l) => typeof l === 'string' && l.length < 12)) return null
   try {
     if (verificarFim(montar(FEN_INICIAL, lances))) return null
   } catch {
     return null
   }
-  return { humano, nivel, lances }
+  return { humano, nivel, lances, ajudas: Number.isInteger(ajudas) && (ajudas as number) > 0 ? (ajudas as number) : 0 }
 }
 
 export const lerPartida = () => validarPartida(lerJson(CHAVE))

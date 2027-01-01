@@ -1,10 +1,12 @@
 /**
  * Onde a pessoa está. Mora no endereço, então voltar, avançar e favoritos funcionam:
- * #pecas abre a lista da aba, e #pecas/rei abre uma tarefa dela em tela cheia.
+ * #pecas abre a lista da aba, e #pecas/rei abre uma tarefa dela em tela cheia. #jogar/torre é a exceção: mostra
+ * a lista de adversários com aquele já escolhido.
  */
 import { useMemo, useSyncExternalStore } from 'react'
 import { EXERCICIOS } from '../dados/exercicios'
 import { LICOES } from '../dados/licoes'
+import { NIVEIS } from '../dados/niveis'
 import { ESPECIAIS, PECAS_LICOES } from '../dados/pecas'
 
 /** Na ordem de quem está aprendendo: primeiro as peças, depois as regras, o treino e a partida. */
@@ -23,7 +25,7 @@ const TAREFAS: Record<Aba, string[]> = {
   pecas: [...ids(PECAS_LICOES), ...ids(ESPECIAIS)],
   licoes: ids(LICOES),
   exercicios: [...ids(EXERCICIOS), 'revisao'],
-  jogar: ['partida'],
+  jogar: ['partida', ...ids(NIVEIS)],
   dicas: [],
 }
 
@@ -35,12 +37,15 @@ export function lerEndereco(hash: string): Lugar {
   return { aba, tarefa: TAREFAS[aba].find((x) => x === t) ?? null }
 }
 
+/** Em uma tarefa, menu e rodapé saem. */
+export const emFoco = ({ aba, tarefa }: Lugar) => !!tarefa && (aba !== 'jogar' || tarefa === 'partida')
+
 /** A última tela que não era tarefa: é para lá que o X leva. */
 let ultimaLista: string | null = null
 if (typeof window !== 'undefined') {
   const anotar = () => {
-    const { aba, tarefa } = lerEndereco(location.hash)
-    if (!tarefa) ultimaLista = `#${aba}`
+    const lugar = lerEndereco(location.hash)
+    if (!emFoco(lugar)) ultimaLista = `#${lugar.aba}`
   }
   anotar()
   window.addEventListener('hashchange', anotar)

@@ -6,15 +6,15 @@ Site em português que ensina xadrez a quem nunca jogou, das regras à primeira 
 
 Cada aba tem dois tipos de tela. A **lista** (`#pecas`, `#licoes`, `#exercicios`, `#jogar`) mostra o nome, a explicação e o estado de cada atividade. A **tarefa** (`#pecas/rei`, `#licoes/tabuleiro`, `#exercicios/<id>`, `#revisao`, `#jogar/partida`) abre em modo foco: sem menu, com uma barra de andamento em cima e o resultado ao lado do botão de seguir. O X e o voltar do navegador levam à lista. Trocar de tela não interrompe a partida.
 
-- **Início**: na primeira visita pergunta se a pessoa já jogou e leva à primeira peça ou à partida. Abaixo fica o caminho inteiro, em cinco etapas que abrem e fecham. Quem volta encontra o próximo passo em destaque, a partida parada, os cartões para revisar e os dias praticados na semana.
+- **Início**: na primeira visita pergunta se a pessoa já jogou e leva à primeira peça ou à partida. Abaixo fica o caminho inteiro, em seis etapas que abrem e fecham. Quem volta encontra o próximo passo em destaque, a partida parada, os cartões para revisar e os dias praticados na semana.
 - **Peças**: 6 peças e 3 lances especiais (roque, promoção, en passant). A lista já mostra em um desenho aonde cada peça pode ir. Na tarefa, a pessoa move primeiro; o valor e os conselhos aparecem depois do acerto.
 - **Lições**: 6 lições de 3 a 6 telas. Cada tela traz uma ideia e pede uma ação no tabuleiro. Quem sai no meio volta à mesma tela.
 - **Exercícios**: 35 posições em 8 temas, em três grupos: para começar (capturas, abertura), xeque-mate (em 1 e em 2) e golpes (ataque duplo, ataque triplo, cravada e espeto). Cada exercício tem dica progressiva. Uma revisão espaçada, com 24 cartões de 1 lance, sobe para o alto da lista quando há cartões para o dia. Um cartão só é cobrado a partir do dia seguinte ao que a pessoa aprendeu o assunto.
-- **Jogar**: a pessoa escolhe o adversário (Fácil ou Médio) e a cor. A partida tem dica explicada, desfazer, virar tabuleiro, capturas, aviso de peça em perigo (no Fácil), barra de vantagem e lista de lances em português. Tocar em um lance da lista mostra aquela posição, sem mexer na partida. No fim, "Rever meus erros" mostra até três lances que custaram caro, o que era melhor e por quê, e deixa jogar de novo a partir dali. A partida em andamento volta depois de recarregar.
+- **Jogar**: seis adversários em fila, do mais fraco ao mais forte: Peãozinho e Potrinho (iniciante), Bispo Tomé e Dona Torre (intermediário), Dama Aurora e Rei Otto (avançado). Nenhum fica trancado. A vitória vale 3 coroas sem ajuda, 2 com até três dicas ou lances desfeitos e 1 com mais, e leva direto ao próximo. Contra os iniciantes, o professor avisa da peça em perigo e para o jogo quando um lance perde uma peça ou permite xeque-mate: mostra quem captura, explica e pergunta se a pessoa quer tentar de novo ou manter o lance. A partida tem dica explicada, desfazer, virar tabuleiro, capturas, barra de vantagem e lista de lances em português. Tocar em um lance da lista mostra aquela posição, sem mexer na partida. No fim, "Rever meus erros" mostra até três lances que custaram caro, o que era melhor e por quê, e deixa jogar de novo a partir dali. A partida em andamento volta depois de recarregar.
 - **Dicas**: 6 ideias curtas, uma por vez, com exemplo no tabuleiro e um botão para treinar aquela ideia.
 - **Seu passeio do cavalo**, no início: o progresso desenhado como um cavalo que visita as 64 casas.
 
-O caminho sugerido é: seis peças, seis lições, a primeira partida, os três lances especiais e os exercícios. A ordem fica em `CAMINHO`, em `src/estado/progresso.ts`. Nada é bloqueado: qualquer aba pode ser aberta a qualquer hora.
+O caminho sugerido é: seis peças, seis lições, a primeira partida, os três lances especiais, os exercícios e, por fim, vencer os seis adversários. A ordem fica em `CAMINHO`, em `src/estado/progresso.ts`. Nada é bloqueado: qualquer aba pode ser aberta a qualquer hora.
 
 ## Rodar
 
@@ -52,8 +52,8 @@ O segundo também confere acessibilidade (axe-core, WCAG AA), bloqueio de script
 
 | Pasta | O que guarda |
 | --- | --- |
-| `src/dados` | Textos, posições e soluções. Para mudar ou criar lições e exercícios, mexa só aqui. |
-| `src/xadrez` | `regras.ts` (ponte com o chess.js), `motor.ts` (o computador), `explicar.ts` (por que um lance é bom ou ruim), `pensador.ts` (faz a conta fora da tela, para nada travar) |
+| `src/dados` | Textos, posições, soluções e a força de cada adversário (`niveis.ts`). Para mudar ou criar lições e exercícios, mexa só aqui. |
+| `src/xadrez` | `regras.ts` (ponte com o chess.js), `busca.ts` (tabuleiro rápido que calcula os lances à frente), `motor.ts` (escolhe o lance, dá dica e acha erros), `explicar.ts` (por que um lance é bom ou ruim), `pensador.ts` (faz a conta fora da tela, para nada travar) |
 | `src/componentes` | `Tabuleiro.tsx`, usado no site inteiro, e as telas de tarefa montadas sobre ele |
 | `src/secoes` | Uma tela por arquivo. Nomes e ícones do menu ficam em `abas.tsx` |
 | `src/estado` | Aba aberta, progresso, partida em andamento e som |

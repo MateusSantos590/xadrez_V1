@@ -5,6 +5,7 @@ import { Peca } from '../componentes/Peca'
 import { Retrato } from '../componentes/Retrato'
 import { Semana } from '../componentes/Semana'
 import { Tabuleiro } from '../componentes/Tabuleiro'
+import { NIVEL } from '../dados/niveis'
 import { PECAS_LICOES } from '../dados/pecas'
 import { PARTIDA } from '../estado/aba'
 import { lerPartida, usePartida } from '../estado/partida'
@@ -102,7 +103,7 @@ const POSICAO = 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq -
 
 /** Primeira visita: uma pergunta, duas respostas e um tabuleiro que já funciona. */
 function BoasVindas() {
-  const p = usePartida('w', 'facil', POSICAO)
+  const p = usePartida({ humano: 'w', forca: NIVEL.peao.forca, inicio: POSICAO })
   const [casa, setCasa] = useState<Square | null>('f3')
   const [aviso, setAviso] = useState<string | null>(null)
 
@@ -130,7 +131,7 @@ function BoasVindas() {
           </span>
         </a>
         <a href="#jogar" className="botao botao-heroi">
-          <Retrato quem="facil" />
+          <Retrato quem="peao" />
           <span>
             Já sei mover as peças
             <small>Jogue contra o computador, com dicas.</small>

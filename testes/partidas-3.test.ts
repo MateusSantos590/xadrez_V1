@@ -1,3 +1,3 @@
 import { compararNiveis } from './partidas'
 
-compararNiveis(53)
+compararNiveis('dama', 'rei', 1, 31)

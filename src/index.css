@@ -16,6 +16,8 @@
  * - Facilidade de uso: o tabuleiro aparece inteiro antes de qualquer leitura longa; teoria e valor da peça vêm
  *   depois do acerto. Cada tela tem no máximo um botão verde, e ele é o próximo passo. Botão que ainda não serve
  *   não aparece. Pular, voltar e refazer são texto sem fundo. Os dias praticados não contam sequência nem cobram.
+ * - Os adversários ficam em uma fila só, do mais fraco ao mais forte: a posição já conta a força. Coroa é prêmio,
+ *   nunca cobrança: jogar de novo só aumenta. A pausa do professor usa o amarelo de dica, e não o vermelho de erro.
  * - Raios: 0.625rem no painel, 0.5rem no que mora dentro dele, 0.3rem no tabuleiro e nos retratos.
  */
 @import 'tailwindcss';
@@ -1383,6 +1385,19 @@
     .lembrete {
       order: 1;
     }
+    /* A pausa precisa mostrar o tabuleiro, o motivo e os dois botões ao mesmo tempo. */
+    .foco [data-pausa] :is(.fala > .retrato, .balao > svg, .tab > .lado, .vantagem),
+    .foco [data-pausa] .balao::before {
+      display: none;
+    }
+    .foco [data-pausa] .balao {
+      min-height: 0;
+      padding-block: 0.5rem;
+      line-height: 1.4;
+    }
+    .foco [data-pausa] > .jogo > .corpo {
+      gap: 0.5rem;
+    }
   }
   @media (width < 24rem) {
     /* Seis partes e o sair, cada um com 44px. O som continua na barra das listas. */
@@ -1613,6 +1628,22 @@
   }
   .comandos {
     grid-template-columns: auto auto;
+  }
+  .decisao {
+    scroll-margin-bottom: 0.75rem;
+  }
+  @media (width < 24rem) {
+    .comandos {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .comandos > .botao {
+      font-size: 1rem;
+      line-height: 1.15;
+      white-space: normal;
+    }
+    .comandos > .botao > svg {
+      display: none;
+    }
   }
   .menores > .botao {
     color: var(--color-texto-suave);
@@ -1997,7 +2028,11 @@
       width: 2rem;
       height: 2rem;
     }
-    /* Escolher o adversário cabe numa tela só; o tabuleiro aparece quando a partida começa. */
+    /* Escolher o adversário cabe numa tela só: as coroas na fila já contam os vencidos, e o tabuleiro
+       aparece quando a partida começa. */
+    #jogar .cabeca > .placar {
+      display: none;
+    }
     .escolhendo > .tab {
       display: none;
     }
@@ -2065,27 +2100,131 @@
     line-height: 1.35;
     cursor: pointer;
   }
-  .escolha > .retrato {
+  /* Os seis adversários em fila, do mais fraco ao mais forte. A ficha embaixo fala de quem está marcado. */
+  .fila {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+  .fila > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+  .fila > div > span {
+    grid-column: 1 / -1;
+    font-size: 0.9375rem;
+    line-height: 1.3;
+    color: var(--color-texto-suave);
+  }
+  @media (width < 24rem) {
+    .fila > div > span {
+      font-size: 0.8125rem;
+    }
+  }
+  .rosto {
+    display: grid;
+    justify-items: center;
+    gap: 0.3rem;
+    min-width: 0;
+    padding: 0.25rem 0.25rem 0.35rem;
+    border-radius: var(--radius-item);
+    background: var(--sutil);
+    cursor: pointer;
+  }
+  .rosto > .retrato {
     width: 100%;
-    max-width: 8rem;
     height: auto;
+  }
+  .degrau {
+    display: grid;
+    place-items: center;
+    height: 1.1rem;
+    font-family: var(--font-titulo);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--color-texto);
+  }
+  .ficha {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem 0.9rem;
+    align-items: start;
+    margin-top: 0.9rem;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .ficha > .retrato {
+    width: 5.5rem;
+    height: 5.5rem;
     border-radius: var(--radius-item);
   }
-  .escolha .dizeres {
-    display: grid;
-    gap: 0.15rem;
-    font-size: 1rem;
+  /* A altura não muda de um adversário para outro: o que vem embaixo fica parado. */
+  .ficha > div {
+    min-height: 6.2rem;
   }
-  .escolha .nome {
+  .ficha .nome {
     font-family: var(--font-titulo);
     font-size: 1.1875rem;
     font-weight: 700;
     line-height: 1.2;
     color: var(--color-texto);
   }
-  .escolha strong {
+  .ficha .grau {
+    margin-bottom: 0.2rem;
     font-weight: 600;
     color: var(--color-texto);
+  }
+  .ficha > .apoio {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .coroas {
+    display: inline-flex;
+    flex: none;
+    color: color-mix(in srgb, var(--color-texto) 26%, transparent);
+  }
+  .coroas > svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .coroas > [data-tem] {
+    color: var(--color-amarelo);
+  }
+  .degrau .coroas > svg {
+    width: 0.85rem;
+    height: 0.85rem;
+  }
+  .premio {
+    margin-top: 0.7rem;
+    color: var(--color-texto);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .premio .coroas > svg {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .premio .coroas > [data-tem] {
+    animation: coroar 0.45s var(--ease-pouso) backwards;
+  }
+  .premio .coroas > :nth-of-type(1) {
+    animation-delay: 0.15s;
+  }
+  .premio .coroas > :nth-of-type(2) {
+    animation-delay: 0.3s;
+  }
+  .premio .coroas > :nth-of-type(3) {
+    animation-delay: 0.45s;
+  }
+  @keyframes coroar {
+    from {
+      opacity: 0;
+      transform: translateY(-10px) scale(1.5);
+    }
   }
   .opcoes[data-de='cor'] > .escolha {
     min-height: 3rem;
@@ -2110,13 +2249,13 @@
       margin-top: auto;
     }
   }
-  .escolha:hover {
+  :is(.escolha, .rosto):hover {
     background: var(--sutil-forte);
   }
-  .escolha:has(:checked) {
+  :is(.escolha, .rosto):has(:checked) {
     box-shadow: inset 0 0 0 3px var(--color-verde);
   }
-  .escolha:has(:focus-visible) {
+  :is(.escolha, .rosto):has(:focus-visible) {
     outline: 3px solid var(--color-amarelo);
     outline-offset: 2px;
   }

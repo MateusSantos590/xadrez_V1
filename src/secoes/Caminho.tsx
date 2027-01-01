@@ -4,6 +4,7 @@ import { Peca } from '../componentes/Peca'
 import { Retrato } from '../componentes/Retrato'
 import { TEMAS } from '../dados/exercicios'
 import { LICOES } from '../dados/licoes'
+import { NIVEL, ehNivel, numeroDe } from '../dados/niveis'
 import { ESPECIAIS, PECAS_LICOES } from '../dados/pecas'
 import { CAMINHO, proximaAtividade, useProgresso, type Etapa, type Progresso } from '../estado/progresso'
 import { MENU } from './abas'
@@ -33,6 +34,16 @@ function paradasDe(etapa: Etapa, p: Progresso): Parada[] {
       total: t.exercicios.length,
     }))
   return etapa.itens.map(({ id, nome }, n) => {
+    if (etapa.secao === 'jogar' && ehNivel(id))
+      return {
+        id,
+        nome,
+        texto: `Nível ${numeroDe(id)}, ${NIVEL[id].grupo.toLowerCase()}`,
+        endereco: `#jogar/${id}`,
+        figura: <Retrato quem={id} />,
+        feitas: Number(!!p.coroas[id]),
+        total: 1,
+      }
     const peca = etapa.secao === 'pecas' && [...PECAS_LICOES, ...ESPECIAIS].find((l) => l.id === id)
     return {
       id,
@@ -43,9 +54,9 @@ function paradasDe(etapa: Etapa, p: Progresso): Parada[] {
           : peca.resumo
         : etapa.secao === 'licoes'
           ? LICOES[n].resumo
-          : 'Comece no nível fácil',
+          : 'Comece pelo Peãozinho',
       endereco: etapa.secao === 'jogar' ? '#jogar' : `#${etapa.secao}/${id}`,
-      figura: peca ? <Peca tipo={peca.peca} cor="w" /> : etapa.secao === 'licoes' ? n + 1 : <Retrato quem="facil" />,
+      figura: peca ? <Peca tipo={peca.peca} cor="w" /> : etapa.secao === 'licoes' ? n + 1 : <Retrato quem="peao" />,
       feitas: Number(p[etapa.tipo].includes(id)),
       total: 1,
     }

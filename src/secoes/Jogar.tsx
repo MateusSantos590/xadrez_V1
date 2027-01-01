@@ -16,18 +16,21 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Festa } from '../componentes/Festa'
+import { Coroas } from '../componentes/Coroas'
 import { Balao, Cabeca } from '../componentes/Mesa'
+import { Opcoes } from '../componentes/Opcoes'
 import { Peca } from '../componentes/Peca'
 import { Retrato, type Personagem } from '../componentes/Retrato'
 import { Tabuleiro, type Selo, type Seta } from '../componentes/Tabuleiro'
 import { BarraFoco } from '../componentes/Foco'
+import { NIVEIS, NIVEL, coroasPor, ehNivel, numeroDe, type NivelId } from '../dados/niveis'
 import { PARTIDA } from '../estado/aba'
 import { Termo } from '../componentes/Texto'
 import { lerPartida, salvarPartida, usePartida } from '../estado/partida'
-import { concluir } from '../estado/progresso'
+import { concluir, proximoNivel, useProgresso, vencer } from '../estado/progresso'
 import { tocar } from '../estado/som'
-import { vantagem, type Momento, type Nivel } from '../xadrez/motor'
-import { avisoDoProfessor, explicarMomento, porQueEBom, porQueEIlegal } from '../xadrez/explicar'
+import { vantagem, type Momento } from '../xadrez/motor'
+import { avisoDoProfessor, explicarMomento, explicarTropeco, porQueEBom, porQueEIlegal } from '../xadrez/explicar'
 import { pensar } from '../xadrez/pensador'
 import {
   FEN_INICIAL,
@@ -43,15 +46,8 @@ import {
   type Move,
   type Square,
 } from '../xadrez/regras'
+import { Adversarios } from './Adversarios'
 
-const NIVEIS: Record<Nivel, { nome: string; nivel: string; texto: string }> = {
-  facil: {
-    nome: 'Peãozinho',
-    nivel: 'Fácil',
-    texto: 'Se distrai como um iniciante. O professor avisa quando uma peça sua corre perigo.',
-  },
-  medio: { nome: 'Dona Torre', nivel: 'Médio', texto: 'Captura o que você deixar solto e cuida do próprio rei.' },
-}
 const CORES: Record<Color, string> = { w: 'Brancas', b: 'Pretas' }
 
 /** Quanto um lance ruim custou, em centésimos de peão, para virar "??" em vez de "?". */
@@ -101,10 +97,8 @@ function Lado({ quem, capturas, cor, saldo }: { quem: Personagem; capturas: Move
       <Retrato quem={quem} className="size-10" />
       <div className="min-w-0">
         <p className="leading-tight text-texto">
-          <span className="font-titulo font-bold">{quem === 'facil' || quem === 'medio' ? NIVEIS[quem].nome : 'Você'}</span>
-          {(quem === 'facil' || quem === 'medio') && (
-            <span className="nivel ml-2 text-base text-texto-fraco">nível {NIVEIS[quem].nivel.toLowerCase()}</span>
-          )}
+          <span className="font-titulo font-bold">{ehNivel(quem) ? NIVEL[quem].nome : 'Você'}</span>
+          {ehNivel(quem) && <span className="nivel ml-2 text-base text-texto-fraco">nível {numeroDe(quem)}</span>}
         </p>
         <p className={`capturas flex items-center text-[1.3rem] ${capturas.length || saldo > 0 ? 'mt-1' : ''}`}>
           <span className="sr-only">
@@ -146,18 +140,19 @@ function Vantagem({ fen, virado }: { fen: string; virado: boolean }) {
   )
 }
 
-/** Duas telas: #jogar escolhe o adversário e #jogar/partida é o tabuleiro em modo foco. */
+/** Duas telas: #jogar escolhe o adversário (#jogar/torre já vem com ele marcado) e #jogar/partida é a partida, em modo foco. */
 export function Jogar({ tarefa }: { tarefa: string | null }) {
   const jogando = tarefa === 'partida'
   const irAPartida = () => {
     if (!jogando) location.hash = PARTIDA
   }
+  const progresso = useProgresso()
   const [salva] = useState(lerPartida)
   const [retomada, setRetomada] = useState(!!salva)
   const [humano, setHumano] = useState<Color>(salva?.humano ?? 'w')
-  const [nivel, setNivel] = useState<Nivel>(salva?.nivel ?? 'facil')
+  const [nivel, setNivel] = useState<NivelId>(() => salva?.nivel ?? proximoNivel(progresso))
   /** O que está marcado na tela de escolha. Só vale quando a partida começa. */
-  const [escolha, setEscolha] = useState<{ cor: Color; nivel: Nivel }>({ cor: humano, nivel })
+  const [escolha, setEscolha] = useState<{ cor: Color; nivel: NivelId }>({ cor: humano, nivel })
   const [virado, setVirado] = useState(humano === 'b')
   const [dica, setDica] = useState<Dica>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -167,12 +162,15 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
   const [vista, setVista] = useState<number | null>(null)
   const [comecou, setComecou] = useState(!!salva)
   if (jogando && !comecou) setComecou(true)
-  const p = usePartida(humano, nivel, FEN_INICIAL, salva?.lances, !comecou)
+  /** Dicas pedidas e lances desfeitos nesta partida: decidem quantas coroas a vitória vale. */
+  const [ajudas, setAjudas] = useState(salva?.ajudas ?? 0)
+  const { professor, forca } = NIVEL[nivel]
+  const p = usePartida({ humano, forca, lances: salva?.lances, esperar: !comecou, conferir: professor })
   const total = p.historico.length
 
   useEffect(() => {
-    salvarPartida(p.fim || !p.lances.length ? null : { humano, nivel, lances: p.lances })
-  }, [humano, nivel, p.lances, p.fim])
+    salvarPartida(p.fim || !p.lances.length ? null : { humano, nivel, lances: p.lances, ajudas })
+  }, [humano, nivel, p.lances, p.fim, ajudas])
 
   // Respostas do motor chegam depois. Se a posição já mudou, elas não servem mais.
   const posicao = useRef(p.fen)
@@ -191,6 +189,8 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
     setComecou(true)
     setHumano(cor)
     setNivel(nivel)
+    setEscolha({ cor, nivel })
+    setAjudas(0)
     setVirado(cor === 'b')
     if (total) p.nova()
     irAPartida()
@@ -204,7 +204,14 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
     setNivel(e.nivel)
     setVirado(e.cor === 'b')
   }
+  // Quem vem do caminho já chega com o adversário daquela parada marcado.
+  const [pedido, setPedido] = useState<string | null>(null)
+  if (pedido !== tarefa) {
+    setPedido(tarefa)
+    if (ehNivel(tarefa)) escolher({ nivel: tarefa })
+  }
   const pedirDica = () => {
+    setAjudas(ajudas + 1)
     const aqui = p.fen
     setAviso(null)
     setVista(null)
@@ -242,8 +249,13 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
   }, [acabou])
   const venceu = p.fim?.tipo === 'mate' && p.fim.vencedor === humano
   useEffect(() => {
-    if (venceu) tocar('vitoria')
-  }, [venceu])
+    if (!venceu) return
+    tocar('vitoria')
+    vencer(nivel, coroasPor(ajudas))
+    // Quem volta à tela de escolha encontra o próximo adversário já marcado.
+    setEscolha((e) => ({ ...e, nivel: NIVEIS[numeroDe(nivel)]?.id ?? nivel }))
+  }, [venceu, nivel, ajudas])
+  const proximo = venceu ? NIVEIS[numeroDe(nivel)] : undefined
   const cartaoFim = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (p.fim) cartaoFim.current?.focus({ preventScroll: true })
@@ -278,12 +290,23 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
   const fim = p.fim && textoDoFim(p.fim, humano, p.historico)
   const pares = Array.from({ length: Math.ceil(total / 2) }, (_, i) => p.historico.slice(2 * i, 2 * i + 2))
   const ultimoLance = p.historico.at(-1)
-  // No nível fácil o professor olha o tabuleiro junto: avisa do perigo antes que a peça se perca.
-  const alerta = useMemo(
-    () =>
-      nivel === 'facil' && ultimoLance?.color === computador ? avisoDoProfessor(p.jogo, ultimoLance, p.historico.at(-2)) : null,
-    [nivel, ultimoLance, computador, p.jogo, p.historico],
-  )
+  // Com os iniciantes o professor olha o tabuleiro junto: avisa do perigo antes que a peça se perca.
+  const alerta = useMemo(() => {
+    if (!professor || ultimoLance?.color !== computador) return null
+    const a = avisoDoProfessor(p.jogo, ultimoLance, p.historico.at(-2))
+    // Quem decidiu manter o lance já sabia da perda: não sugerir que foi sem querer.
+    return a && !a.casa && p.manteve ? null : a
+  }, [professor, ultimoLance, computador, p.jogo, p.historico, p.manteve])
+  /** A partida parou: o lance que acabou de ser feito perde uma peça. */
+  const pausa = useMemo(() => (p.tropeco ? explicarTropeco(p.fen, p.tropeco.resposta) : null), [p.tropeco, p.fen])
+  const emPausa = !!pausa
+  const decisao = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!emPausa) return
+    tocar('erro')
+    // A pergunta só serve com os dois botões à vista.
+    decisao.current?.scrollIntoView({ block: 'nearest' })
+  }, [emPausa])
   const aoVivo = !seguinte && !p.fim && !p.pensando
 
   const selos: Partial<Record<Square, Selo>> = {}
@@ -293,7 +316,7 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
   } else if (p.fim?.tipo === 'mate' && n === total) {
     selos[casaDoRei(p.jogo, p.fim.vencedor)!] = 'vitoria'
     selos[casaDoRei(p.jogo, p.vez)!] = 'mate'
-  }
+  } else if (pausa && ultimoLance && !seguinte) selos[ultimoLance.to] = 'duvida'
 
   const situacao = () => {
     if (vista !== null)
@@ -320,6 +343,12 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
       return (
         <Balao tom={venceu ? 'certo' : 'neutro'}>
           <strong>{fim.titulo}</strong> {fimFechado && fim.resumo}
+        </Balao>
+      )
+    if (pausa)
+      return (
+        <Balao tom="dica">
+          <strong>Espere, esse lance custa caro.</strong> {pausa.texto} Quer tentar outro?
         </Balao>
       )
     if (p.xeque && !p.pensando)
@@ -356,6 +385,7 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
             onClick={() => {
               const { antes } = momento
               limpar()
+              setAjudas(ajudas + 1)
               p.voltarPara(antes)
             }}
           >
@@ -393,15 +423,48 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
     </div>
   )
 
-  const comandos = (
+  const botaoRever = (classe = '') => (
+    <button type="button" className={`botao ${classe}`} onClick={rever}>
+      <ListChecks aria-hidden />
+      Rever meus erros
+    </button>
+  )
+  /** Depois da vitória, o botão verde é o próximo adversário. Sem ele, é aprender com os erros. */
+  const botaoProximo = (classe = '') =>
+    proximo && (
+      <button type="button" className={`botao botao-verde ${classe}`} onClick={() => comecar({ cor: humano, nivel: proximo.id })}>
+        Enfrentar {proximo.nome}
+        <ArrowRight aria-hidden />
+      </button>
+    )
+
+  const comandosDaPausa = pausa && (
+    <div ref={decisao} className="comandos decisao">
+      <button
+        type="button"
+        className="botao botao-verde"
+        onClick={() => {
+          limpar()
+          p.tentarDeNovo()
+          setAviso(
+            `Seu lance voltou. Antes de jogar, veja o que as peças ${humano === 'w' ? 'pretas' : 'brancas'} podem capturar. Se travar, peça uma dica.`,
+          )
+        }}
+      >
+        <RotateCcw aria-hidden />
+        Tentar de novo
+      </button>
+      <button type="button" className="botao" onClick={p.manter}>
+        Manter meu lance
+      </button>
+    </div>
+  )
+
+  const comandos = comandosDaPausa || (
     <>
-      {p.fim && (
-        <button type="button" className="botao botao-verde" onClick={rever}>
-          <ListChecks aria-hidden />
-          Rever meus erros
-        </button>
-      )}
+      {p.fim && (botaoProximo() ?? botaoRever('botao-verde'))}
       <div className="comandos">
+        {p.fim && proximo && botaoRever()}
         {p.fim ? (
           <button type="button" className="botao" onClick={() => comecar({ cor: humano, nivel })}>
             <RotateCcw aria-hidden />
@@ -413,18 +476,21 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
             Dica
           </button>
         )}
-        <button
-          type="button"
-          className="botao"
-          disabled={!p.podeDesfazer}
-          onClick={() => {
-            limpar()
-            p.desfazer()
-          }}
-        >
-          <Undo2 aria-hidden />
-          Desfazer lance
-        </button>
+        {!(p.fim && proximo) && (
+          <button
+            type="button"
+            className="botao"
+            disabled={!p.podeDesfazer}
+            onClick={() => {
+              limpar()
+              setAjudas(ajudas + 1)
+              p.desfazer()
+            }}
+          >
+            <Undo2 aria-hidden />
+            Desfazer lance
+          </button>
+        )}
       </div>
     </>
   )
@@ -439,25 +505,7 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
           Voltar à partida
         </a>
       )}
-      <Opcoes
-        legenda="Escolha o adversário"
-        nome="nivel"
-        valor={escolha.nivel}
-        mudar={(nivel) => escolher({ nivel })}
-        opcoes={(['facil', 'medio'] as const).map((id) => ({
-          id,
-          corpo: (
-            <>
-              <Retrato quem={id} />
-              <span className="dizeres">
-                <span className="nome">{NIVEIS[id].nome}</span>
-                <strong>Nível {NIVEIS[id].nivel.toLowerCase()}</strong>
-                <span>{NIVEIS[id].texto}</span>
-              </span>
-            </>
-          ),
-        }))}
-      />
+      <Adversarios valor={escolha.nivel} mudar={(nivel) => escolher({ nivel })} />
       <Opcoes
         legenda="Suas peças"
         nome="cor"
@@ -564,7 +612,7 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
           type="button"
           className="botao botao-liso"
           onClick={() => {
-            setEscolha({ cor: humano, nivel })
+            setEscolha({ cor: humano, nivel: proximo?.id ?? nivel })
             location.hash = '#jogar'
           }}
         >
@@ -581,18 +629,27 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
         <BarraFoco aba="jogar">
           <div className="onde">
             <h1 id="t-jogar" tabIndex={-1}>
-              Partida contra {NIVEIS[nivel].nome}
+              Partida contra {NIVEL[nivel].nome}
             </h1>
             {/* No celular, o adversário mora na barra: sobra altura para o tabuleiro e o professor. */}
             {lado(computador)}
           </div>
         </BarraFoco>
       ) : (
-        <Cabeca id="t-jogar" titulo="Jogue contra o computador">
+        <Cabeca
+          id="t-jogar"
+          titulo="Jogue contra o computador"
+          placar={{
+            feitas: NIVEIS.filter((n) => progresso.coroas[n.id]).length,
+            total: NIVEIS.length,
+            texto: 'vencidos',
+            rotulo: 'Adversários vencidos',
+          }}
+        >
           Para vencer, dê <Termo k="xeque-mate" />: ataque o rei adversário sem deixar saída para ele.
         </Cabeca>
       )}
-      <div className={`mesa ${jogando ? 'em-jogo' : 'escolhendo'}`}>
+      <div className={`mesa ${jogando ? 'em-jogo' : 'escolhendo'}`} data-pausa={emPausa || undefined}>
         <div className="tab ponta-a-ponta">
           {lado(virado ? 'w' : 'b')}
           <div className="com-vantagem">
@@ -601,7 +658,7 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
               <Tabuleiro
                 fen={fen}
                 rotulo={`Partida contra o computador. Você joga com as ${CORES[humano].toLowerCase()}.`}
-                jogaCom={p.fim || p.pensando || seguinte || typeof revisao === 'number' ? null : humano}
+                jogaCom={p.fim || p.pensando || pausa || seguinte || typeof revisao === 'number' ? null : humano}
                 virado={virado}
                 ultimo={!momento && anterior ? { de: anterior.from, para: anterior.to } : null}
                 selos={selos}
@@ -612,9 +669,11 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
                         { de: errado.from, para: errado.to, tom: 'ruim' },
                         { de: licao.melhor.from, para: licao.melhor.to, tom: 'boa' },
                       ]
-                    : dica && dica !== 'pensando'
-                      ? [dica.seta]
-                      : []
+                    : pausa && !seguinte
+                      ? [{ de: pausa.de, para: pausa.para, tom: 'ruim' }]
+                      : dica && dica !== 'pensando'
+                        ? [dica.seta]
+                        : []
                 }
                 onLance={(l) => {
                   limpar()
@@ -650,15 +709,30 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
                         />
                       ))}
                     </div>
-                    <p className="mt-3 text-base leading-snug max-[24rem]:mt-1.5">{fim.resumo}</p>
+                    {venceu && (
+                      <div className="premio">
+                        <Coroas n={coroasPor(ajudas)} />
+                        <p>
+                          {ajudas === 0
+                            ? 'Vitória sem nenhuma ajuda.'
+                            : `Vitória com ${ajudas === 1 ? 'uma ajuda' : `${ajudas} ajudas`}, entre dicas e lances desfeitos.`}
+                        </p>
+                      </div>
+                    )}
+                    <p className={`mt-3 text-base leading-snug ${venceu ? 'max-[24rem]:hidden' : 'max-[24rem]:mt-1.5'}`}>
+                      {fim.resumo}
+                    </p>
                     <div className="mt-4 grid grid-cols-2 gap-2.5 max-[24rem]:mt-2.5 max-[24rem]:gap-2">
-                      <button type="button" className="botao botao-verde col-span-2" onClick={rever}>
-                        <ListChecks aria-hidden />
-                        Rever meus erros
-                      </button>
-                      <button type="button" className="botao px-2!" onClick={() => comecar({ cor: humano, nivel })}>
-                        Jogar de novo
-                      </button>
+                      {botaoProximo('col-span-2') ?? botaoRever('botao-verde col-span-2')}
+                      {proximo ? (
+                        <button type="button" className="botao px-2!" onClick={rever}>
+                          Rever erros
+                        </button>
+                      ) : (
+                        <button type="button" className="botao px-2!" onClick={() => comecar({ cor: humano, nivel })}>
+                          Jogar de novo
+                        </button>
+                      )}
                       <button type="button" className="botao px-2!" onClick={() => setFimFechado(true)}>
                         Ver tabuleiro
                       </button>
@@ -685,41 +759,5 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
         </div>
       </div>
     </div>
-  )
-}
-
-/** Grupo de rádios em forma de cartão. */
-function Opcoes<T extends string>({
-  legenda,
-  nome,
-  valor,
-  opcoes,
-  mudar,
-}: {
-  legenda: string
-  nome: string
-  valor: T
-  opcoes: { id: T; corpo: ReactNode }[]
-  mudar: (v: T) => void
-}) {
-  return (
-    <fieldset>
-      <legend>{legenda}</legend>
-      <div className="opcoes" data-de={nome}>
-        {opcoes.map((o) => (
-          <label key={o.id} className="escolha">
-            <input
-              type="radio"
-              id={`${nome}-${o.id}`}
-              name={nome}
-              className="sr-only"
-              checked={valor === o.id}
-              onChange={() => mudar(o.id)}
-            />
-            {o.corpo}
-          </label>
-        ))}
-      </div>
-    </fieldset>
   )
 }

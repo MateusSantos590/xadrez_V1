@@ -6,6 +6,10 @@ export const GLOSSARIO = {
     'Quem tem a vez não está sendo atacado, mas também não tem nenhum lance permitido. A partida termina empatada.',
   ],
   captura: ['Captura', 'Mover sua peça para a casa de uma peça adversária. A peça adversária sai do tabuleiro.'],
+  coroas: [
+    'Coroas',
+    'O prêmio por vencer um adversário. São 3 se você vencer sem pedir dica e sem desfazer lance, 2 com até três ajudas e 1 com mais do que isso. Jogar de novo só pode aumentar.',
+  ],
   coordenada: ['Coordenada', 'O endereço de uma casa: a letra da coluna mais o número da linha. Exemplo: e4.'],
   cravada: [
     'Cravada',

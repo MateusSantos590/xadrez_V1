@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { CartaoGlossario } from './componentes/Texto'
-import { irAoTitulo, useLugar, type Aba } from './estado/aba'
+import { emFoco, irAoTitulo, useLugar, type Aba } from './estado/aba'
 import { MENU } from './secoes/abas'
 import { Cabecalho } from './secoes/Cabecalho'
 import { Dicas } from './secoes/Dicas'
@@ -23,9 +23,10 @@ const TELAS: Record<Aba, ComponentType<{ tarefa: string | null }>> = {
 const NOME_DO_SITE = document.title
 
 export function App() {
-  const { aba, tarefa } = useLugar()
+  const lugar = useLugar()
+  const { aba, tarefa } = lugar
   // Dentro de uma tarefa, menu e rodapé saem: ficam o tabuleiro, o pedido e o botão.
-  const foco = !!tarefa
+  const foco = emFoco(lugar)
   const principal = useRef<HTMLElement>(null)
   // A partida continua viva ao trocar de aba: depois da primeira visita, a tela dela só fica escondida.
   const [jogou, setJogou] = useState(aba === 'jogar')
@@ -58,12 +59,12 @@ export function App() {
       <main id="conteudo" ref={principal} tabIndex={-1} className="outline-none">
         {abertas.map((id) => {
           const Tela = TELAS[id]
-          const emFoco = foco && id === aba
+          const cheia = foco && id === aba
           return (
             <section
               key={id}
               id={id}
-              className={`tela ${emFoco ? 'foco' : 'faixa'}`}
+              className={`tela ${cheia ? 'foco' : 'faixa'}`}
               aria-labelledby={`t-${id}`}
               hidden={id !== aba}
             >

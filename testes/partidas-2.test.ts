@@ -1,3 +1,4 @@
 import { compararNiveis } from './partidas'
 
-compararNiveis(29)
+compararNiveis('cavalo', 'bispo', 10, 21)
+compararNiveis('bispo', 'torre', 10, 22)

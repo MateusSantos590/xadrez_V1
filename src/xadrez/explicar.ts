@@ -154,6 +154,29 @@ export function avisoDoProfessor(jogo: Chess, resposta: Move, meu?: Move): { tex
   return { texto: `Cuidado: ${seu(type)} em ${casa} pode ser ${PECAS[type].feminino ? 'capturada' : 'capturado'}.`, casa }
 }
 
+/** Conta o que o adversário faz depois de um lance que perde peça. `fen` é a posição logo depois do lance. */
+export function explicarTropeco(fen: string, resposta: string): { texto: string; de: Square; para: Square } {
+  const l = criarJogo(fen).move(resposta)
+  const depois = criarJogo(l.after)
+  const quem = maiuscula(comArtigo(l.piece))
+  const dizer = (texto: string) => ({ texto, de: l.from, para: l.to })
+  if (depois.isCheckmate()) return dizer(`${quem} vai para ${l.to} e dá xeque-mate: seu rei fica sem saída.`)
+  if (l.captured) {
+    const perde = `${quem} captura ${seu(l.captured)} em ${l.to}`
+    if (!depois.moves({ verbose: true }).some((r) => r.to === l.to && r.captured))
+      return dizer(`${perde}, e você não consegue capturar de volta.`)
+    const [minha, dele] = [PECAS[l.captured].valor, PECAS[l.piece].valor]
+    return dizer(
+      minha > dele
+        ? `${perde}. Você captura de volta, mas troca ${comArtigoIndefinido(l.captured)} (${pontos(minha)}) por ${comArtigoIndefinido(l.piece)} (${pontos(dele)}).`
+        : `${perde}. Mesmo capturando de volta, você termina as trocas com menos peças.`,
+    )
+  }
+  if (l.promotion) return dizer(`O peão chega em ${l.to} e vira ${PECAS[l.promotion].nome}.`)
+  if (depois.isCheck()) return dizer(`${quem} dá xeque em ${l.to}. Você salva o rei, e ele captura outra peça em seguida.`)
+  return dizer(`${quem} vai para ${l.to}, e você perde uma peça logo depois.`)
+}
+
 /** O que deu errado em um lance da partida e o que teria sido melhor. */
 export function explicarMomento(fen: string, jogado: string, melhor: string) {
   const antes = criarJogo(fen)
