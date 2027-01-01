@@ -586,6 +586,7 @@ async function telasGuardadas() {
 
   await p.evaluate(() => (document.querySelector('#pecas').marca = 'a mesma'))
   await p.locator('.menu').getByRole('link', { name: 'Peças' }).click()
+  await p.locator('#pecas h1').waitFor()
   const toque = await p.evaluate(() => ({
     mesma: document.querySelector('#pecas').marca === 'a mesma',
     foco: document.activeElement?.id,
@@ -629,6 +630,25 @@ async function telasGuardadas() {
   await revisar.waitFor()
   conferir(!antes, 'quem volta no dia seguinte, sem fechar o site, encontra a revisão do dia')
   await p.context().close()
+
+  // Com as animações ligadas: uma que não termina dentro de uma tela escondida gastaria bateria com o site parado.
+  const a = await abrir({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' })
+  await prontas(a, ABAS.length)
+  await a.waitForTimeout(800)
+  const folga = await a.evaluate(
+    () =>
+      new Promise((ok) => {
+        const vistas = []
+        const ver = (prazo) => {
+          vistas.push(prazo.timeRemaining())
+          if (vistas.length < 12) requestIdleCallback(ver)
+          else ok(Math.round(Math.max(...vistas)))
+        }
+        requestIdleCallback(ver)
+      }),
+  )
+  conferir(folga > 30, `com tudo pronto, o navegador descansa (folga de ${folga} ms; desenhando sem parar, seriam 16)`)
+  await a.context().close()
 
   // Com uma partida parada, a tela dela não pode jogar escondida.
   const q = await abrir({ salvo: { 'xadrez-facil:partida': { humano: 'w', nivel: 'peao', lances: ['e4'] } } })

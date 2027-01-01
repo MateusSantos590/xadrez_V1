@@ -38,17 +38,17 @@ O peso de cada conta e de cada hábito foi medido em partidas do Lichess de sete
 - O rodapé tem um botão que desliga as animações. Quem já pede menos movimento no aparelho não precisa dele.
 - O código é React, mas o site publicado usa o Preact, que entende o mesmo código e é menor (`LEVE`, em `construcao/plugins.ts`). Em `npm run dev` vale o React; os testes de navegador rodam sobre a versão publicada.
 - O que está fora da janela só é montado quando chega perto (`content-visibility`), e o motor fica em um arquivo à parte, fora da página.
-- Enquanto a pessoa lê, as outras abas são montadas uma a uma e ficam escondidas (`src/estado/prontas.ts`). O toque só revela a tela. Elas são refeitas quando o progresso muda e somem durante uma tarefa.
+- Enquanto a pessoa lê, as outras abas são montadas uma a uma e ficam escondidas (`src/estado/prontas.ts`). O toque só revela a tela. Elas são refeitas quando o progresso muda e somem durante uma tarefa. Nenhuma animação roda nelas, porque ali ela nunca terminaria e gastaria bateria; um teste confere.
 - As figuras dos cartões são um desenho só (`src/componentes/Miniatura.tsx`), em vez de um elemento por casa.
 
-Tempos em um celular fraco simulado no Chrome (processador seis vezes mais lento, medianas de 4 a 7 rodadas):
+Tempos em um celular fraco simulado no Chrome (processador seis vezes mais lento, medianas de 4 ou 5 rodadas):
 
 | | Antes | Agora |
 | --- | --- | --- |
-| Primeira visita em rede 3G, até a tela inteira aparecer | 972 ms | 552 ms |
-| Volta ao site, até a tela aparecer | 756 ms | 472 ms |
-| Volta ao site com a rede demorando 0,4 s | 1132 ms | 421 ms |
-| Troca de aba, do toque até a tela | 127 a 212 ms | 30 a 49 ms |
+| Primeira visita em rede 3G, até a tela inteira aparecer | 956 ms | 556 ms |
+| Volta ao site, até a tela aparecer | 857 ms | 547 ms |
+| Volta ao site com a rede demorando 0,4 s | 1246 ms | 461 ms |
+| Troca de aba, do toque até a tela | 132 a 197 ms | 38 a 68 ms |
 
 ## Rodar
 
