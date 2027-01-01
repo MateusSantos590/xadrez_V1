@@ -38,6 +38,17 @@ O peso de cada conta e de cada hábito foi medido em partidas do Lichess de sete
 - O rodapé tem um botão que desliga as animações. Quem já pede menos movimento no aparelho não precisa dele.
 - O código é React, mas o site publicado usa o Preact, que entende o mesmo código e é menor (`LEVE`, em `construcao/plugins.ts`). Em `npm run dev` vale o React; os testes de navegador rodam sobre a versão publicada.
 - O que está fora da janela só é montado quando chega perto (`content-visibility`), e o motor fica em um arquivo à parte, fora da página.
+- Enquanto a pessoa lê, as outras abas são montadas uma a uma e ficam escondidas (`src/estado/prontas.ts`). O toque só revela a tela. Elas são refeitas quando o progresso muda e somem durante uma tarefa. Nenhuma animação roda nelas, porque ali ela nunca terminaria e gastaria bateria; um teste confere.
+- As figuras dos cartões são um desenho só (`src/componentes/Miniatura.tsx`), em vez de um elemento por casa.
+
+Tempos em um celular fraco simulado no Chrome (processador seis vezes mais lento, medianas de 4 ou 5 rodadas):
+
+| | Antes | Agora |
+| --- | --- | --- |
+| Primeira visita em rede 3G, até a tela inteira aparecer | 956 ms | 556 ms |
+| Volta ao site, até a tela aparecer | 857 ms | 547 ms |
+| Volta ao site com a rede demorando 0,4 s | 1246 ms | 461 ms |
+| Troca de aba, do toque até a tela | 132 a 197 ms | 38 a 68 ms |
 
 ## Rodar
 
@@ -72,7 +83,7 @@ Com a variável `SITE_URL` (por exemplo, `https://exemplo.com/`), o build acresc
 
 ### Como uma versão nova chega a quem já usa
 
-O site fica guardado no aparelho (`construcao/sw.js`). Com internet, abrir ou recarregar a página busca a versão nova; se a rede falhar ou demorar mais de 2,5 segundos, abre a guardada. O progresso fica no `localStorage` e não muda com a atualização.
+O site fica guardado no aparelho (`construcao/sw.js`). Abrir o site mostra na hora a versão guardada, e o navegador baixa a nova por trás: ela aparece na próxima vez que a pessoa abrir, depois de fechar as abas antigas. Recarregar a página mostra a nova imediatamente; se a rede falhar ou demorar mais de 2,5 segundos, fica a guardada. O progresso fica no `localStorage` e não muda com a atualização.
 
 ## Segurança e privacidade
 

@@ -92,6 +92,20 @@
   --ease-pouso: cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
+/*
+ * As outras abas ficam prontas e escondidas (src/estado/prontas.ts). Com display: none, o navegador joga fora as medidas
+ * e refaz tudo no toque; com content-visibility: hidden, ele guarda. Ninguém vê, foca nem ouve o que está nelas. O Tailwind
+ * esconde [hidden] com !important na camada base, e só uma camada anterior consegue dizer o contrário.
+ */
+@layer theme {
+  @supports (content-visibility: hidden) {
+    .tela[hidden] {
+      display: block !important;
+      content-visibility: hidden;
+    }
+  }
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -102,8 +116,15 @@
     scrollbar-color: var(--color-borda) var(--color-fundo-escuro);
     -webkit-text-size-adjust: 100%;
   }
-  /* Quem já tem algo salvo não vê a primeira visita piscar: a tela certa entra assim que o código chega. */
-  html[data-espera] #raiz {
+  /*
+   * Quem já tem algo salvo não vê a primeira visita piscar: a tela certa entra assim que o código chega. Até lá fica o
+   * menu, que é igual para todos. O resto nem é montado, para o celular não trabalhar em algo que vai embora.
+   */
+  html[data-espera=''] #raiz,
+  html[data-espera='menu'] #raiz > :not(.lateral) {
+    display: none;
+  }
+  html[data-espera='menu'] :is(.andamento, .som) {
     visibility: hidden;
   }
   body {
@@ -394,15 +415,17 @@
    * o lado do tabuleiro.
    */
   main {
+    position: relative;
     min-height: calc(100svh - 3.5rem - var(--abas));
   }
   .tela {
     --sobra: 13rem;
     animation: abrir 0.2s;
   }
+  /* Não começa do zero: a tela já está pronta no primeiro quadro, e sumir com ela pareceria demora. */
   @keyframes abrir {
     from {
-      opacity: 0;
+      opacity: 0.4;
     }
   }
   @media (width >= 56rem) {
@@ -616,72 +639,63 @@
     background: color-mix(in oklab, var(--color-laranja) 20%, var(--color-fundo));
     color: var(--color-laranja);
   }
-  .quadro {
-    display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-    aspect-ratio: 1;
+  .miniatura {
+    display: block;
     overflow: hidden;
-    border-radius: 0.35rem;
-    container-type: inline-size;
-  }
-  .quadro[data-lado='5'] {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .quadro > span {
-    position: relative;
-    display: grid;
-    place-items: center;
-    aspect-ratio: 1;
     background: var(--color-casa);
-    font-size: 11.5cqw;
+    font-family: var(--font-pecas);
+    text-anchor: middle;
+    user-select: none;
   }
-  .quadro[data-lado='5'] > span {
-    font-size: 18cqw;
+  .miniatura .claras {
+    fill: var(--color-creme);
+    shape-rendering: crispEdges;
   }
-  .quadro > [data-clara] {
-    background: var(--color-creme);
+  /* As mesmas duas camadas de .peca: a silhueta com contorno e, por cima, o símbolo com a luz. */
+  .miniatura [data-cor] > :first-child {
+    fill: #8b8781;
+    stroke: #4a4642;
+    paint-order: stroke;
   }
-  .quadro > [data-alvo] {
-    background-image: linear-gradient(rgb(255 255 51 / 0.42) 0 0);
+  .miniatura [data-cor='b'] > :first-child {
+    fill: #9a958e;
+    stroke: #2a2724;
   }
-  .quadro > [data-alvo]::after {
-    content: '';
+  .miniatura [data-cor='w'] > :last-child {
+    fill: url(#luz-w);
+  }
+  .miniatura [data-cor='b'] > :last-child {
+    fill: url(#luz-b);
+  }
+  .tintas {
     position: absolute;
-    inset: 33%;
-    border-radius: 50%;
-    background: rgb(0 0 0 / 0.38);
+    width: 0;
+    height: 0;
   }
-  .quadro > [data-alvo='captura']::after {
-    inset: 5%;
-    border: 1.6cqw solid rgb(0 0 0 / 0.38);
-    background: none;
+  .quadro {
+    aspect-ratio: 1;
+    border-radius: 0.35rem;
+  }
+  .quadro .alvo {
+    fill: rgb(255 255 51 / 0.42);
+    shape-rendering: crispEdges;
+  }
+  .quadro .livre {
+    fill: rgb(0 0 0 / 0.38);
+  }
+  .quadro .captura {
+    fill: none;
+    stroke: rgb(0 0 0 / 0.38);
+    stroke-width: 8;
   }
 
   /* Cena: 15 casas com o golpe desenhado. Vale como ilustração do tema nas listas, na página dele e no fim da série. */
   .cena {
-    position: relative;
-    display: grid;
-    grid-template: repeat(3, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr));
+    width: 100%;
     aspect-ratio: 5 / 3;
-    overflow: hidden;
     border-radius: var(--radius-item);
-    container-type: inline-size;
   }
-  .cena > span {
-    display: grid;
-    place-items: center;
-    min-width: 0;
-    min-height: 0;
-    background: var(--color-casa);
-    font-size: 18.5cqw;
-    line-height: 1;
-  }
-  .cena > [data-clara] {
-    background: var(--color-creme);
-  }
-  .cena > svg {
-    position: absolute;
-    inset: 0;
+  .cena .golpe {
     fill: var(--color-ambar);
     stroke: var(--color-ambar);
     stroke-width: 0.13;
@@ -1477,8 +1491,20 @@
     min-height: 100svh;
     padding-inline: var(--lado);
   }
+  /* Guardada, a tela tem a largura de verdade e não ocupa altura. */
   .tela[hidden] {
-    display: none;
+    position: absolute;
+    inset: 0 0 auto;
+    height: 0;
+    min-height: 0;
+    padding-block: 0;
+    animation: none;
+  }
+  /* Animação dentro de tela guardada nunca chega ao fim, e o navegador ficaria trabalhando com o site parado. */
+  .tela[hidden] *,
+  .tela[hidden] ::before,
+  .tela[hidden] ::after {
+    animation: none !important;
   }
   .foco-topo {
     position: sticky;
@@ -3048,18 +3074,17 @@
     width: 100%;
     height: 100%;
   }
-  .passeio .salto {
-    --fio: var(--color-borda);
-    stroke: var(--fio);
-    stroke-width: 0.024;
-  }
-  .passeio .salto[data-feito] {
-    --fio: color-mix(in oklab, var(--color-casa), var(--color-creme) var(--t));
-    stroke-width: 0.032;
-  }
-  .passeio .salto > :first-child {
+  .passeio .vao {
     stroke: var(--color-fundo-escuro);
     stroke-width: 0.3;
+  }
+  .passeio .fios {
+    stroke: var(--color-borda);
+    stroke-width: 0.024;
+  }
+  .passeio .fios[data-feito] {
+    stroke: color-mix(in oklab, var(--color-casa), var(--color-creme) var(--t));
+    stroke-width: 0.032;
   }
   .passeio .no {
     fill: var(--color-fundo-escuro);
@@ -3229,6 +3254,7 @@
    * A margem do corte deixa aparecer o contorno de quem navega pelo teclado.
    */
   .etapa,
+  .passeio-e-conta,
   .mosaico > li,
   .cartoes > li,
   footer {
@@ -3239,8 +3265,13 @@
   .etapa {
     contain-intrinsic-height: auto 5.5rem;
   }
+  .passeio-e-conta {
+    contain-intrinsic-height: auto 30rem;
+  }
 
-  /* Ao rolar, cada parada do caminho e cada cartão chega de baixo. Quem conta o tempo é a própria rolagem. */
+  /*
+   * Ao rolar, cada parada do caminho e cada cartão chega de baixo. Quem conta o tempo é a própria rolagem.
+   */
   @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
       :root:not([data-leve], [data-quieto]) :is(.caminho ol, .mosaico, .cartoes) > li {
@@ -3265,6 +3296,10 @@
   html {
     scroll-behavior: auto;
   }
+  /* Nem por um quadro a tela nova aparece apagada. */
+  .tela {
+    animation: none !important;
+  }
   *,
   ::before,
   ::after {
@@ -3277,6 +3312,9 @@
 }
 html[data-quieto] {
   scroll-behavior: auto;
+  .tela {
+    animation: none !important;
+  }
   .festa {
     display: none;
   }

@@ -23,7 +23,7 @@ import {
   porQueEIlegal,
   porQueNaoEMate,
 } from '../src/xadrez/explicar'
-import { conferirLance, escolherLance, melhorLance, vantagem } from '../src/xadrez/motor'
+import { chances, conferirLance, escolherLance, melhorLance, vantagem } from '../src/xadrez/motor'
 import { atender } from '../src/xadrez/pedidos'
 import { FEN_INICIAL, criarJogo, descreverLance, placar, sanPt, verificarFim } from '../src/xadrez/regras'
 
@@ -70,10 +70,10 @@ describe('computador', () => {
   afterAll(() => void vi.restoreAllMocks())
 
   it('Dona Torre dá mate em 1, captura a dama solta e não entrega a sua', () => {
-    expect(escolherLance(criarJogo('6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1'), NIVEL.torre.forca)).toBe('Qd8#')
-    expect(escolherLance(criarJogo('rnb1kbnr/pppp1ppp/8/4p3/4P2q/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3'), NIVEL.torre.forca)).toBe(
-      'Nxh4',
-    )
+    // Ela joga como gente, por sorteio, e de vez em quando se distrai. O teste confere a chance, e não a sorte do dia.
+    const chance = (fen: string, lance: string) => chances(criarJogo(fen), NIVEL.torre.forca).find((x) => x.san === lance)!.chance
+    expect(chance('6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1', 'Qd8#')).toBeGreaterThan(0.99)
+    expect(chance('rnb1kbnr/pppp1ppp/8/4p3/4P2q/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3', 'Nxh4')).toBeGreaterThan(0.95)
     // Trocar dama por dama (Dxd8+) vale; o que não pode é ficar com material a menos depois da resposta.
     for (const sorte of [0.11, 0.37, 0.62, 0.89]) {
       let n = sorte

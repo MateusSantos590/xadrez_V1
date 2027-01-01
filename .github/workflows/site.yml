@@ -45,7 +45,7 @@ jobs:
           - parte: jogar e revisar
             args: cenas dicaNoXeque,golpe1,golpe2,golpe3,controlesDaPartida,revisaoDaPartida,niveis,pausaDoProfessor,avisoDePerigo
           - parte: telas e offline
-            args: cenas menu,seguranca,exercicios,revisao,primeiraVisita,pecas,licoes,primeiraTela,semInternet,instalar,abertoDoDisco,movimento
+            args: cenas menu,seguranca,exercicios,revisao,primeiraVisita,telasGuardadas,pecas,licoes,primeiraTela,semInternet,instalar,abertoDoDisco,movimento
           - parte: acessibilidade e celular
             args: cenas acessibilidade,cabeNoCelular,telas
     steps:

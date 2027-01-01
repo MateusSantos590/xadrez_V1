@@ -242,18 +242,27 @@ const ler = () => interpretar(lerJson(CHAVE))
 let atual = typeof window === 'undefined' ? VAZIO : ler()
 const ouvintes = new Set<() => void>()
 
-function salvar(novo: Progresso) {
+function trocar(novo: Progresso) {
   atual = novo
-  gravarJson(CHAVE, novo)
   ouvintes.forEach((f) => f())
 }
 
-if (typeof window !== 'undefined')
+function salvar(novo: Progresso) {
+  gravarJson(CHAVE, novo)
+  trocar(novo)
+}
+
+if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
-    if (e.key !== CHAVE && e.key !== null) return
-    atual = ler()
-    ouvintes.forEach((f) => f())
+    if (e.key === CHAVE || e.key === null) trocar(ler())
   })
+  // Quem deixa o site aberto e volta no dia seguinte encontra a revisão e o treino de hoje, e não os de ontem.
+  let saiu = 0
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saiu = Date.now()
+    else if (Date.now() - saiu > 10 * 60_000) trocar({ ...atual })
+  })
+}
 
 export const useProgresso = () =>
   useSyncExternalStore(
@@ -307,12 +316,15 @@ export const proximoNivel = (p: Progresso): NivelId => (NIVEIS.find((n) => !p.co
 
 export const lembrarTela = (licao: string, tela: number) => salvar({ ...atual, parada: tela ? { licao, tela } : null })
 
+/** Escritos aqui porque pedir ao navegador carregaria o calendário inteiro dele, o que pesa na abertura em celular fraco. */
+const SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado']
+
 /** Os últimos sete dias, do mais antigo até hoje. */
 export function ultimosDias(p: Progresso, agora = Date.now()) {
   return [6, 5, 4, 3, 2, 1, 0].map((n) => {
     const d = new Date(agora)
     d.setDate(d.getDate() - n)
-    return { dia: diaDe(d), nome: d.toLocaleDateString('pt-BR', { weekday: 'long' }), praticou: p.dias.includes(diaDe(d)) }
+    return { dia: diaDe(d), nome: SEMANA[d.getDay()], praticou: p.dias.includes(diaDe(d)) }
   })
 }
 
