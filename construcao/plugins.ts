@@ -2,6 +2,17 @@ import { readFile } from 'node:fs/promises'
 import type { OutputBundle } from 'rolldown'
 import { createServer, type Plugin } from 'vite'
 
+/**
+ * O site é escrito em React e publicado com o Preact, que entende o mesmo código e é bem menor: 40% menos para baixar
+ * no arquivo principal. Ao desenvolver (npm run dev) vale o React; os testes de navegador rodam sobre o que é publicado.
+ */
+export const LEVE = [
+  { find: /^react-dom\/server$/, replacement: 'preact/compat/server' },
+  { find: /^react-dom\/client$/, replacement: 'preact/compat/client' },
+  { find: /^react\/jsx-runtime$/, replacement: 'preact/jsx-runtime' },
+  { find: /^react(-dom)?$/, replacement: 'preact/compat' },
+]
+
 const MARCA = '<meta charset="UTF-8" />'
 
 async function sha256(texto: string) {
@@ -62,6 +73,8 @@ async function desenharInicio(raiz: string) {
     logLevel: 'error',
     appType: 'custom',
     server: { middlewareMode: true, hmr: false, ws: false },
+    resolve: { alias: LEVE },
+    ssr: { noExternal: ['lucide-react'] },
     oxc: { jsx: { runtime: 'automatic', development: false } },
   })
   try {

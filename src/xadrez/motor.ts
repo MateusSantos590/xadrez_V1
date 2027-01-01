@@ -3,18 +3,22 @@
  * As regras vêm do chess.js; a conta de quem está melhor mora em busca.ts.
  */
 import type { Chess, Color } from 'chess.js'
+import { GENTE, type Faixa } from '../dados/gente'
 import { MATE, Posicao, TempoEsgotado, codificar } from './busca'
+import { habitos } from './gente'
+import { lanceDoLivro } from './livro'
 
-/** O quanto um adversário enxerga e o quanto se distrai. */
+/** Como um adversário joga: de que faixa de gente ele copia os hábitos e o quanto ele confere a conta. */
 export type Forca = {
+  faixa: Faixa
   /** Lances à frente que ele confere, contando o dele. */
   olha: number
   /** Tempo máximo pensando, em milissegundos. */
   tempo: number
-  /** Variação na nota de cada lance, em centésimos de peão: quanto maior, mais ele escolhe errado. */
-  ruido: number
-  /** Parte dos lances (0 a 1) em que ele esquece de olhar a resposta do outro lado. */
-  distracao: number
+  /** 1 erra tanto quanto as pessoas daquela faixa. Menos que isso é mais distraído; mais que isso, mais atento. */
+  cuidado: number
+  /** Quanto ele se agarra aos hábitos da faixa. Com 1, lances esquisitos ainda aparecem; com 2, quase somem. */
+  apego: number
 }
 
 /**
@@ -35,6 +39,15 @@ export function vantagem(jogo: Chess): number {
   return jogo.turn() === 'w' ? nota : -nota
 }
 
+/** Acima disto a partida está decidida: 20 ou 30 peões de vantagem são a mesma coisa. */
+const teto = (n: number) => Math.max(-1500, Math.min(1500, n))
+/** Um mate vale muito, mas não infinito: a conta de quanto se perde precisa caber na mesma régua. */
+const regua = (n: number) => Math.max(-5000, Math.min(5000, n))
+/** Perder uma dama ou o jogo inteiro assusta igual: daqui para cima a conta não precisa ser exata. */
+const MARGEM = 900
+/** Mais fundo a conta custa caro, e o erro feio já apareceu nas camadas rasas. */
+const folgaDa = (olha: number) => (olha < 3 ? MARGEM : olha < 4 ? 250 : 80)
+
 type Nota = { san: string; nota: number }
 type Raiz = Nota & { lance: number; empata: boolean }
 
@@ -42,7 +55,13 @@ type Raiz = Nota & { lance: number; empata: boolean }
  * Dá nota a cada lance, aprofundando enquanto houver tempo.
  * Notas dentro da `margem` do melhor são exatas; as piores podem ser só um limite.
  */
-export function analisar(jogo: Chess, olha: number, tempoMs: number, margem = 60): Nota[] {
+export function analisar(
+  jogo: Chess,
+  olha: number,
+  tempoMs: number,
+  margem: number | ((olha: number) => number) = 60,
+  aCadaCamada?: (notas: Nota[]) => void,
+): Nota[] {
   const posicao = new Posicao(jogo.fen())
   let notas: Raiz[] = jogo.moves({ verbose: true }).map((l) => {
     jogo.move(l.san)
@@ -54,6 +73,7 @@ export function analisar(jogo: Chess, olha: number, tempoMs: number, margem = 60
   for (let prof = 1; prof <= olha; prof++) {
     // A primeira camada sempre termina: assim há resposta mesmo em aparelho lento.
     posicao.limitar(prof === 1 ? Infinity : prazo)
+    const folga = typeof margem === 'number' ? margem : margem(prof)
     try {
       let melhor = -Infinity
       const rodada = notas.map((x) => {
@@ -61,7 +81,7 @@ export function analisar(jogo: Chess, olha: number, tempoMs: number, margem = 60
         if (!x.empata) {
           posicao.fazer(x.lance)
           try {
-            nota = -posicao.buscar(prof - 1, -Infinity, margem - melhor, 1)
+            nota = -posicao.buscar(prof - 1, -Infinity, folga - melhor, 1)
           } finally {
             posicao.desfazer(x.lance)
           }
@@ -70,6 +90,7 @@ export function analisar(jogo: Chess, olha: number, tempoMs: number, margem = 60
         return { ...x, nota }
       })
       notas = rodada.sort((a, b) => b.nota - a.nota)
+      aCadaCamada?.(notas)
       if (melhor > MATE - 100) break
     } catch (e) {
       if (e instanceof TempoEsgotado) break
@@ -79,19 +100,60 @@ export function analisar(jogo: Chess, olha: number, tempoMs: number, margem = 60
   return notas.map(({ san, nota }) => ({ san, nota }))
 }
 
+/** O quanto uma perda incomoda: os primeiros centésimos pesam mais que os últimos. */
+const incomodo = (perda: number) => Math.log1p(perda / 50)
+/** Chance mínima para um lance entrar no sorteio, comparada à do preferido: corta o que quase ninguém jogaria. */
+const RARO = 0.02
+
+/** Sorteia uma posição da lista, com a chance de cada uma dada pelo peso. */
+export function sortear(pesos: number[], acaso: () => number): number {
+  let x = acaso() * pesos.reduce((a, b) => a + b, 0)
+  const i = pesos.findIndex((p) => (x -= p) < 0)
+  return i < 0 ? pesos.length - 1 : i
+}
+
+/** A chance de cada lance ser o escolhido por alguém daquela força. */
+export function chances(jogo: Chess, { faixa, olha, tempo, cuidado, apego }: Forca): { san: string; chance: number }[] {
+  const lances = jogo.moves({ verbose: true })
+  const { contas, habitos: pesos } = GENTE[faixa]
+  const camadas: Map<string, number>[] = []
+  analisar(jogo, olha, tempo, folgaDa, (notas) => camadas.push(new Map(notas.map((x) => [x.san, regua(x.nota)]))))
+  // O primeiro olhar de uma pessoa: como fica a posição, sem pensar na resposta.
+  const relance = new Map(lances.map((l) => [l.san, regua(l.san.endsWith('#') ? MATE : -new Posicao(l.after).avaliar())]))
+  const vistas = [
+    relance,
+    ...contas.slice(1).map((_, i) => camadas[i === contas.length - 2 ? camadas.length - 1 : Math.min(i, camadas.length - 1)]),
+  ]
+  const melhores = vistas.map((v) => Math.max(...v.values()))
+  const tabela = habitos(jogo, lances)
+  const fundo = vistas.length - 1
+  const puxao = lances.map((l, i) => {
+    const incomoda = vistas.map((v, d) => incomodo(Math.min(MARGEM, melhores[d] - v.get(l.san)!)))
+    // Até 1, a atenção vale para todos os olhares. O que passa disso é conferir de novo, com a conta mais funda.
+    const conta = incomoda.reduce(
+      (a, x, d) => a + contas[d] * (Math.min(1, cuidado) * x + Math.max(0, cuidado - 1) * incomoda[fundo]),
+      0,
+    )
+    return conta + apego * tabela[i].reduce((a, x, k) => a + x * pesos[k], 0)
+  })
+  const maior = Math.max(...puxao)
+  const soltas = puxao.map((x) => Math.exp(x - maior)).map((x) => (x < RARO ? 0 : x))
+  const soma = soltas.reduce((a, b) => a + b, 0)
+  return lances.map((l, i) => ({ san: l.san, chance: soltas[i] / soma }))
+}
+
 /** Lance do computador. `acaso` existe para os testes poderem fixar a sorte. */
 export function escolherLance(jogo: Chess, forca: Forca, acaso: () => number = Math.random): string | null {
-  const { olha, tempo, ruido, distracao } = forca
-  const lances = jogo.moves({ verbose: true })
-  if (!lances.length) return null
-  // Distraído, olha só o próprio lance e esquece a resposta do adversário, como todo iniciante faz.
-  const distraido = acaso() < distracao
-  const notas: Nota[] = distraido
-    ? lances.map((l) => ({ san: l.san, nota: l.san.endsWith('#') ? MATE : -new Posicao(l.after).avaliar() }))
-    : analisar(jogo, olha, tempo, Math.max(60, 2 * ruido))
-  return notas
-    .map((x) => ({ ...x, nota: x.nota + (acaso() - 0.5) * 2 * ruido * (distraido ? 2 : 1) }))
-    .reduce((a, b) => (b.nota > a.nota ? b : a)).san
+  const doLivro = lanceDoLivro(jogo, forca.faixa, acaso)
+  if (doLivro) return doLivro
+  const lista = chances(jogo, forca)
+  if (!lista.length) return null
+  return lista[
+    sortear(
+      lista.map((x) => x.chance),
+      acaso,
+    )
+  ].san
 }
 
 /** Melhor lance que o computador consegue achar em pouco tempo (usado no botão Dica). */
@@ -102,9 +164,6 @@ function depoisDe(jogo: Chess): { resposta: string | null; nota: number } {
   const [melhor] = analisar(jogo, 1, 300)
   return melhor ? { resposta: melhor.san, nota: -melhor.nota } : { resposta: null, nota: jogo.isCheckmate() ? MATE : 0 }
 }
-
-/** Acima disto a partida está decidida: 20 ou 30 peões de vantagem são a mesma coisa. */
-const teto = (n: number) => Math.max(-1500, Math.min(1500, n))
 
 /** A resposta do adversário que castiga o último lance do aluno. */
 export type Tropeco = { resposta: string; perda: number }

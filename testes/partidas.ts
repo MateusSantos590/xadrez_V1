@@ -25,7 +25,7 @@ export function compararNiveis(fraco: NivelId, forte: NivelId, partidas: number,
       while (!verificarFim(j) && j.history().length < 160)
         j.move(escolherLance(j, NIVEL[j.turn() === cor ? forte : fraco].forca, acaso)!)
       const fim = verificarFim(j)
-      const saldo = placar([], j).saldoBrancas * (cor === 'w' ? 1 : -1)
+      const saldo = placar([], j.fen()).saldoBrancas * (cor === 'w' ? 1 : -1)
       // Vitória vale 1 e empate vale meio. Partida que ficou longa demais é decidida pelo material.
       if (fim ? fim.tipo === 'mate' && fim.vencedor === cor : saldo > 4) pontos += 1
       else if (fim ? fim.tipo !== 'mate' : Math.abs(saldo) <= 4) pontos += 0.5

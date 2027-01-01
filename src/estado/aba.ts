@@ -4,10 +4,11 @@
  * a lista de adversários com aquele já escolhido.
  */
 import { useMemo, useSyncExternalStore } from 'react'
-import { EXERCICIOS } from '../dados/exercicios'
 import { LICOES } from '../dados/licoes'
 import { NIVEIS } from '../dados/niveis'
 import { ESPECIAIS, PECAS_LICOES } from '../dados/pecas'
+import { ABERTURAS, FINAIS } from '../dados/praticas'
+import { IDS_DE_EXERCICIOS, TEMAS } from '../dados/temas'
 
 /** Na ordem de quem está aprendendo: primeiro as peças, depois as regras, o treino e a partida. */
 export const ABAS = ['inicio', 'pecas', 'licoes', 'exercicios', 'jogar', 'dicas'] as const
@@ -19,12 +20,17 @@ export const REVISAO = '#revisao'
 /** Endereço da partida em andamento. */
 export const PARTIDA = '#jogar/partida'
 
+/** Endereço do treino do dia. */
+export const TREINO = '#exercicios/treino'
+
 const ids = (lista: readonly { id: string }[]) => lista.map((x) => x.id)
+/** Páginas da aba Exercícios que são lista, e não tarefa: as duas outras partes dela e a página de cada tema. */
+const LISTAS = ['aberturas', 'finais', ...ids(TEMAS)]
 const TAREFAS: Record<Aba, string[]> = {
   inicio: [],
   pecas: [...ids(PECAS_LICOES), ...ids(ESPECIAIS)],
   licoes: ids(LICOES),
-  exercicios: [...ids(EXERCICIOS), 'revisao'],
+  exercicios: [...LISTAS, 'treino', 'revisao', ...ids(ABERTURAS), ...ids(FINAIS), ...IDS_DE_EXERCICIOS],
   jogar: ['partida', ...ids(NIVEIS)],
   dicas: [],
 }
@@ -38,14 +44,15 @@ export function lerEndereco(hash: string): Lugar {
 }
 
 /** Em uma tarefa, menu e rodapé saem. */
-export const emFoco = ({ aba, tarefa }: Lugar) => !!tarefa && (aba !== 'jogar' || tarefa === 'partida')
+export const emFoco = ({ aba, tarefa }: Lugar) =>
+  !!tarefa && (aba === 'jogar' ? tarefa === 'partida' : !(aba === 'exercicios' && LISTAS.includes(tarefa)))
 
 /** A última tela que não era tarefa: é para lá que o X leva. */
 let ultimaLista: string | null = null
 if (typeof window !== 'undefined') {
   const anotar = () => {
     const lugar = lerEndereco(location.hash)
-    if (!emFoco(lugar)) ultimaLista = `#${lugar.aba}`
+    if (!emFoco(lugar)) ultimaLista = lugar.aba === 'jogar' || !lugar.tarefa ? `#${lugar.aba}` : `#${lugar.aba}/${lugar.tarefa}`
   }
   anotar()
   window.addEventListener('hashchange', anotar)

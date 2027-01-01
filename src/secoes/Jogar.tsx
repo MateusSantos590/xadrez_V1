@@ -14,7 +14,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Festa } from '../componentes/Festa'
 import { Coroas } from '../componentes/Coroas'
 import { Balao, Cabeca } from '../componentes/Mesa'
@@ -25,11 +25,12 @@ import { Tabuleiro, type Selo, type Seta } from '../componentes/Tabuleiro'
 import { BarraFoco } from '../componentes/Foco'
 import { NIVEIS, NIVEL, coroasPor, ehNivel, numeroDe, type NivelId } from '../dados/niveis'
 import { PARTIDA } from '../estado/aba'
+import { semMovimento } from '../estado/movimento'
 import { Termo } from '../componentes/Texto'
 import { lerPartida, salvarPartida, usePartida } from '../estado/partida'
 import { concluir, proximoNivel, useProgresso, vencer } from '../estado/progresso'
 import { tocar } from '../estado/som'
-import { vantagem, type Momento } from '../xadrez/motor'
+import type { Momento } from '../xadrez/motor'
 import { avisoDoProfessor, explicarMomento, explicarTropeco, porQueEBom, porQueEIlegal } from '../xadrez/explicar'
 import { pensar } from '../xadrez/pensador'
 import {
@@ -38,6 +39,7 @@ import {
   casaDoRei,
   criarJogo,
   descreverLance,
+  falar,
   placar,
   pontos,
   sanPt,
@@ -56,9 +58,6 @@ const GRAVE = 300
 type Dica = { seta: Seta; texto: string } | 'pensando' | null
 /** Um número (0 a 1) enquanto o computador relê a partida; depois, os lances para rever. */
 type Revisao = number | { momentos: Momento[]; i: number } | null
-
-/** "Peão de e2 para e4", sem o aviso de xeque no fim. */
-const falar = (l: Move) => descreverLance(l).replace(/\. Xeque.*$/, '')
 
 /** O mesmo lance no meio de uma frase: "dama de f3 para f7, capturando um peão". */
 const melhorEra = (l: Move) =>
@@ -100,7 +99,10 @@ function Lado({ quem, capturas, cor, saldo }: { quem: Personagem; capturas: Move
           <span className="font-titulo font-bold">{ehNivel(quem) ? NIVEL[quem].nome : 'Você'}</span>
           {ehNivel(quem) && <span className="nivel ml-2 text-base text-texto-fraco">nível {numeroDe(quem)}</span>}
         </p>
-        <p className={`capturas flex items-center text-[1.3rem] ${capturas.length || saldo > 0 ? 'mt-1' : ''}`}>
+        <p
+          data-bandeja={cor}
+          className={`capturas flex items-center text-[1.3rem] ${capturas.length || saldo > 0 ? 'mt-1' : ''}`}
+        >
           <span className="sr-only">
             {capturas.length ? `Capturou: ${capturas.map((t) => PECAS[t].nome).join(', ')}.` : 'Nenhuma captura ainda.'}
           </span>
@@ -122,7 +124,12 @@ function Lado({ quem, capturas, cor, saldo }: { quem: Personagem; capturas: Move
 
 /** Barra ao lado do tabuleiro: a parte clara cresce quando as brancas estão melhor. */
 function Vantagem({ fen, virado }: { fen: string; virado: boolean }) {
-  const nota = useMemo(() => vantagem(criarJogo(fen)), [fen])
+  const [nota, setNota] = useState(0)
+  useEffect(() => {
+    let valendo = true
+    void pensar({ tipo: 'vantagem', fen }).then((n) => valendo && setNota(n))
+    return () => void (valendo = false)
+  }, [fen])
   // A curva faz os primeiros peões pesarem mais que os últimos: +10 e +15 são a mesma vitória.
   const parte = Math.abs(nota) > 50_000 ? +(nota > 0) : Math.min(0.96, Math.max(0.04, 1 / (1 + Math.exp(-nota / 250))))
   const texto = Math.abs(nota) < 80 ? 'partida equilibrada' : `as ${nota > 0 ? 'brancas' : 'pretas'} estão melhor`
@@ -139,6 +146,14 @@ function Vantagem({ fen, virado }: { fen: string; virado: boolean }) {
     </div>
   )
 }
+
+/** Um lance da lista. Em partida longa são dezenas, e só o novo e o que perdeu o destaque se redesenham. */
+const Anotado = memo(({ lance, meio, atual, nota }: { lance: Move; meio: number; atual: boolean; nota?: string }) => (
+  <button type="button" value={meio} aria-current={atual ? 'true' : undefined} title={descreverLance(lance)}>
+    <span>{sanPt(lance.san)}</span>
+    {nota && <span className="nota">{nota}</span>}
+  </button>
+))
 
 /** Duas telas: #jogar escolhe o adversário (#jogar/torre já vem com ele marcado) e #jogar/partida é a partida, em modo foco. */
 export function Jogar({ tarefa }: { tarefa: string | null }) {
@@ -256,10 +271,18 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
     setEscolha((e) => ({ ...e, nivel: NIVEIS[numeroDe(nivel)]?.id ?? nivel }))
   }, [venceu, nivel, ajudas])
   const proximo = venceu ? NIVEIS[numeroDe(nivel)] : undefined
+  // O cartão do fim cobre o tabuleiro: antes dele, dá tempo de ver o último lance e o rei cair.
+  const [viuOFim, setViuOFim] = useState(false)
+  const foiMate = p.fim?.tipo === 'mate'
+  useEffect(() => {
+    if (!acabou || semMovimento()) return setViuOFim(acabou)
+    const t = setTimeout(() => setViuOFim(true), foiMate ? 1400 : 700)
+    return () => clearTimeout(t)
+  }, [acabou, foiMate])
   const cartaoFim = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (p.fim) cartaoFim.current?.focus({ preventScroll: true })
-  }, [p.fim])
+    if (viuOFim) cartaoFim.current?.focus({ preventScroll: true })
+  }, [viuOFim])
 
   const momento = revisao && typeof revisao === 'object' ? revisao.momentos[revisao.i] : undefined
   const n = momento?.antes ?? vista ?? total
@@ -277,7 +300,7 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
     if (atual) lista.current!.scrollTop = atual.offsetTop - lista.current!.clientHeight / 2
   }, [destacado, total, jogando, fimFechado])
 
-  const { capturas, saldoBrancas } = placar(p.historico.slice(0, n), criarJogo(fen))
+  const { capturas, saldoBrancas } = useMemo(() => placar(p.historico.slice(0, n), fen), [p.historico, n, fen])
   const computador = humano === 'w' ? 'b' : 'w'
   const lado = (cor: Color) => (
     <Lado
@@ -288,7 +311,6 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
     />
   )
   const fim = p.fim && textoDoFim(p.fim, humano, p.historico)
-  const pares = Array.from({ length: Math.ceil(total / 2) }, (_, i) => p.historico.slice(2 * i, 2 * i + 2))
   const ultimoLance = p.historico.at(-1)
   // Com os iniciantes o professor olha o tabuleiro junto: avisa do perigo antes que a peça se perca.
   const alerta = useMemo(() => {
@@ -537,31 +559,37 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
     <>
       {comandosDaRevisao || comandos}
       <div className="flex min-h-0 flex-1 flex-col gap-3">
-        {pares.length === 0 ? (
+        {total === 0 ? (
           <p>
             Cada lance aparece aqui em <Termo k="notacao">notação</Termo>, o jeito curto de escrever: “Cf3” quer dizer cavalo para
             f3.
           </p>
         ) : (
           <>
-            <ol ref={lista} tabIndex={0} aria-label="Lances da partida" className="lances">
-              {pares.map((par, i) => (
+            <ol
+              ref={lista}
+              tabIndex={0}
+              aria-label="Lances da partida"
+              className="lances"
+              onClick={(e) => {
+                const botao = (e.target as Element).closest('button')
+                if (botao) olhar(+botao.value + 1)
+              }}
+            >
+              {Array.from({ length: Math.ceil(total / 2) }, (_, i) => (
                 <li key={i}>
                   <span className="text-texto-fraco">{i + 1}.</span>
-                  {par.map((l, k) => {
+                  {p.historico.slice(2 * i, 2 * i + 2).map((l, k) => {
                     const meio = 2 * i + k
                     const falha = typeof revisao === 'object' && revisao?.momentos.find((m) => m.antes === meio)
                     return (
-                      <button
+                      <Anotado
                         key={k}
-                        type="button"
-                        aria-current={meio === destacado ? 'true' : undefined}
-                        title={descreverLance(l)}
-                        onClick={() => olhar(meio + 1)}
-                      >
-                        <span>{sanPt(l.san)}</span>
-                        {falha && <span className="nota">{falha.perda >= GRAVE ? '??' : '?'}</span>}
-                      </button>
+                        lance={l}
+                        meio={meio}
+                        atual={meio === destacado}
+                        nota={falha ? (falha.perda >= GRAVE ? '??' : '?') : undefined}
+                      />
                     )
                   })}
                 </li>
@@ -684,7 +712,7 @@ export function Jogar({ tarefa }: { tarefa: string | null }) {
                 onSelecao={(c) => c && setAviso(null)}
                 onIlegal={(de, para) => setAviso(porQueEIlegal(p.fen, de, para))}
               />
-              {fim && !fimFechado && (
+              {fim && viuOFim && !fimFechado && (
                 <div className="absolute inset-0 z-10 grid place-items-center rounded-[0.3rem] bg-black/45 p-3">
                   {venceu && <Festa />}
                   <div

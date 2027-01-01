@@ -14,7 +14,10 @@ export type Nivel = {
   forca: Forca
 }
 
-/** Os números de `forca` foram ajustados com partidas entre vizinhos: cada nível vence o anterior com folga. */
+/**
+ * Cada adversário joga como as pessoas de uma faixa de força (ver xadrez/motor.ts): abre como elas e erra no que elas
+ * erram. `cuidado` e `olha` foram ajustados com partidas entre vizinhos, e cada nível vence o anterior com folga.
+ */
 export const NIVEIS: Nivel[] = [
   {
     id: 'peao',
@@ -22,15 +25,15 @@ export const NIVEIS: Nivel[] = [
     grupo: 'Iniciante',
     texto: 'Acabou de aprender. Deixa peças soltas e quase nunca olha a sua resposta.',
     professor: true,
-    forca: { olha: 1, tempo: 300, ruido: 150, distracao: 0.8 },
+    forca: { faixa: 'comeco', olha: 2, tempo: 300, cuidado: 0.1, apego: 2 },
   },
   {
     id: 'cavalo',
     nome: 'Potrinho',
     grupo: 'Iniciante',
-    texto: 'Captura com pressa. Em metade dos lances, esquece que você também joga.',
+    texto: 'Captura com pressa. Em um de cada cinco lances, entrega alguma coisa.',
     professor: true,
-    forca: { olha: 1, tempo: 300, ruido: 60, distracao: 0.5 },
+    forca: { faixa: 'comeco', olha: 2, tempo: 300, cuidado: 0.5, apego: 2 },
   },
   {
     id: 'bispo',
@@ -38,7 +41,7 @@ export const NIVEIS: Nivel[] = [
     grupo: 'Intermediário',
     texto: 'Confere a sua resposta antes de jogar, mas de vez em quando se distrai.',
     professor: false,
-    forca: { olha: 2, tempo: 400, ruido: 55, distracao: 0.28 },
+    forca: { faixa: 'pratica', olha: 2, tempo: 400, cuidado: 0.85, apego: 2 },
   },
   {
     id: 'torre',
@@ -46,7 +49,7 @@ export const NIVEIS: Nivel[] = [
     grupo: 'Intermediário',
     texto: 'Captura o que você deixar solto e quase nunca deixa uma peça sem proteção.',
     professor: false,
-    forca: { olha: 2, tempo: 400, ruido: 15, distracao: 0.05 },
+    forca: { faixa: 'clube', olha: 3, tempo: 500, cuidado: 1.2, apego: 2 },
   },
   {
     id: 'dama',
@@ -54,7 +57,7 @@ export const NIVEIS: Nivel[] = [
     grupo: 'Avançado',
     texto: 'Pensa no lance dela, no seu e no próximo dela. Não se distrai.',
     professor: false,
-    forca: { olha: 3, tempo: 600, ruido: 10, distracao: 0 },
+    forca: { faixa: 'forte', olha: 3, tempo: 600, cuidado: 6, apego: 2 },
   },
   {
     id: 'rei',
@@ -62,7 +65,7 @@ export const NIVEIS: Nivel[] = [
     grupo: 'Avançado',
     texto: 'Olha até cinco lances à frente e aproveita qualquer descuido.',
     professor: false,
-    forca: { olha: 5, tempo: 900, ruido: 5, distracao: 0 },
+    forca: { faixa: 'forte', olha: 5, tempo: 900, cuidado: 20, apego: 2 },
   },
 ]
 export const NIVEL = Object.fromEntries(NIVEIS.map((n) => [n.id, n])) as Record<NivelId, Nivel>

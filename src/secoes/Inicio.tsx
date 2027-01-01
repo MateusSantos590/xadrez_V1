@@ -1,4 +1,4 @@
-import { ChevronRight, Layers, Lightbulb, Play, RotateCcw } from 'lucide-react'
+import { ChevronRight, Layers, Lightbulb, Play, RotateCcw, Shuffle } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Barra } from '../componentes/Mesa'
 import { Peca } from '../componentes/Peca'
@@ -7,9 +7,9 @@ import { Semana } from '../componentes/Semana'
 import { Tabuleiro } from '../componentes/Tabuleiro'
 import { NIVEL } from '../dados/niveis'
 import { PECAS_LICOES } from '../dados/pecas'
-import { PARTIDA } from '../estado/aba'
+import { PARTIDA, TREINO } from '../estado/aba'
 import { lerPartida, usePartida } from '../estado/partida'
-import { paraRevisar, proximaAtividade, resumo, useProgresso } from '../estado/progresso'
+import { hoje, paraRevisar, proximaAtividade, resumo, useProgresso } from '../estado/progresso'
 import { porQueEIlegal } from '../xadrez/explicar'
 import type { Square } from '../xadrez/regras'
 import { Caminho } from './Caminho'
@@ -78,6 +78,17 @@ export function Inicio() {
               <span>
                 <strong>{cartoes === 1 ? 'Revisar 1 cartão' : `Revisar ${cartoes} cartões`}</strong>
                 <span>Para não esquecer o que já aprendeu</span>
+              </span>
+              <ChevronRight aria-hidden />
+            </a>
+          )}
+          {/* O treino mistura golpes: só faz sentido para quem já resolveu alguns. */}
+          {progresso.exercicios.length > 0 && progresso.treino.dia !== hoje() && (
+            <a href={TREINO} className="atalho">
+              <Shuffle aria-hidden className="icone text-laranja" />
+              <span>
+                <strong>Treino do dia</strong>
+                <span>Cinco posições misturadas</span>
               </span>
               <ChevronRight aria-hidden />
             </a>

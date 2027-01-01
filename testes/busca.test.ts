@@ -1,7 +1,12 @@
 /** A busca do computador tem tabuleiro próprio, por velocidade. Aqui ela é conferida contra o chess.js. */
 import { Chess } from 'chess.js'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { GENTE } from '../src/dados/gente'
+import { NIVEIS } from '../src/dados/niveis'
 import { Posicao, codificar } from '../src/xadrez/busca'
+import { HABITOS } from '../src/xadrez/gente'
+import { lanceDoLivro, lerLivro } from '../src/xadrez/livro'
+import { chances } from '../src/xadrez/motor'
 
 const ordem = (a: number, b: number) => a - b
 
@@ -43,5 +48,47 @@ describe('busca', () => {
     const antes = p.avaliar()
     expect(contar(p, olha)).toBe(total)
     expect(p.avaliar()).toBe(antes)
+  })
+})
+
+describe('jogar como gente', () => {
+  const faixas = Object.entries(GENTE)
+  const contar = (nos: ReturnType<typeof lerLivro>, jogo: Chess): number =>
+    nos.reduce((soma, n) => {
+      jogo.move(n.san)
+      const total = soma + 1 + contar(n.depois, jogo)
+      jogo.undo()
+      return total
+    }, 0)
+
+  it.each(faixas)('%s: todo lance do livro é permitido, e há um peso para cada hábito', (_, { livro, habitos, contas }) => {
+    expect(contar(lerLivro(livro), new Chess())).toBeGreaterThan(150)
+    expect(habitos.length).toBe(HABITOS.length)
+    // O que se perde depois da resposta do adversário afasta qualquer um. O primeiro olhar pode até enganar.
+    expect(contas.at(-1)).toBeLessThan(0)
+  })
+
+  it('abre de jeitos diferentes, na proporção das partidas reais', () => {
+    let n = 0
+    const acaso = () => (n += 0.005)
+    const lances = Array.from({ length: 199 }, () => lanceDoLivro(new Chess(), 'comeco', acaso))
+    const parte = (san: string) => lances.filter((x) => x === san).length / lances.length
+    expect(parte('e4')).toBeGreaterThan(0.6)
+    expect(parte('d4')).toBeGreaterThan(0.1)
+    expect(new Set(lances).size).toBeGreaterThanOrEqual(4)
+  })
+
+  it('fora do começo da partida, não usa o livro', () => {
+    expect(lanceDoLivro(new Chess('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1'), 'comeco', () => 0)).toBeNull()
+  })
+
+  it('todo nível recaptura a dama quase sempre, e o mais fraco se distrai mais', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(0)
+    const jogo = new Chess()
+    for (const l of ['e4', 'd5', 'exd5', 'Qxd5', 'Nc3', 'Qxg2']) jogo.move(l)
+    const chance = NIVEIS.map(({ forca }) => chances(jogo, forca).find((x) => x.san === 'Bxg2')!.chance)
+    vi.restoreAllMocks()
+    expect(Math.min(...chance)).toBeGreaterThan(0.6)
+    expect(chance[0]).toBeLessThan(chance[3])
   })
 })

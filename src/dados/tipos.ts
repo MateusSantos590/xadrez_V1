@@ -1,3 +1,4 @@
+import type { Golpe } from '../xadrez/golpes'
 import type { PieceSymbol, Square } from '../xadrez/regras'
 
 /**
@@ -20,12 +21,18 @@ export type Desafio = {
   acerto: Texto
   /** Mensagem após o primeiro lance, quando o aluno joga mais de um. */
   parcial?: Texto
+  /** A mesma coisa, com uma mensagem para cada lance antes do último. */
+  parciais?: Texto[]
   dicaPeca: Texto
   dicaCasa: Texto
   /** Explicações para erros previsíveis, por lance, em qualquer etapa. */
   erros?: Record<string, Texto>
   /** Explicação para os demais erros do primeiro lance. */
   erroGeral?: Texto
+  /** O golpe treinado, quando a explicação é montada a partir da posição. */
+  golpe?: Golpe
+  /** O último lance do adversário na partida de onde saiu a posição: fica aceso no tabuleiro. */
+  ultimo?: { de: Square; para: Square }
   /** Lance do adversário que o aluno assiste antes de jogar. */
   preparo?: { lance: string; botao: string; texto: Texto }
 }

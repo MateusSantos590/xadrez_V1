@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest'
+import { LINHAS } from '../src/dados/aberturas'
 import { DICAS } from '../src/dados/dicas'
-import { EXERCICIOS, TEMAS } from '../src/dados/exercicios'
+import { exercicio, type Exercicio } from '../src/dados/exercicios'
+import { METODOS } from '../src/dados/finais'
 import { GLOSSARIO } from '../src/dados/glossario'
-import { LICOES } from '../src/dados/licoes'
+import { ABERTURAS, LICOES } from '../src/dados/licoes'
 import { ESPECIAIS, PECAS_LICOES } from '../src/dados/pecas'
 import { REVISAO } from '../src/dados/revisao'
+import { IDS_DE_EXERCICIOS, TEMAS } from '../src/dados/temas'
 import type { Desafio } from '../src/dados/tipos'
 import { vantagem } from '../src/xadrez/motor'
 import { comVezDe, criarJogo, type PieceSymbol, type Square } from '../src/xadrez/regras'
 
+/** Os escritos à mão, um a um. Os do banco têm o próprio arquivo de testes. */
+const EXERCICIOS: Exercicio[] = IDS_DE_EXERCICIOS.map(exercicio).filter((e) => !e.golpe)
 const passos = LICOES.flatMap((l) => l.passos)
 const desafios: Desafio[] = [
   ...EXERCICIOS,
@@ -54,6 +59,18 @@ describe('desafios', () => {
     expect(new Set(mates.map((m) => m.slice(0, 4))).size, id).toBe(1)
   })
 
+  it('os cartões de abertura seguem as sequências da lição', () => {
+    const passos = Object.values(ABERTURAS).flatMap((lances) => {
+      const jogo = criarJogo()
+      return lances.map((san) => {
+        const l = jogo.move(san)
+        return `${l.before} ${l.from}${l.to}`
+      })
+    })
+    const cartoes = REVISAO.filter((r) => r.depoisDe === 'aberturas')
+    expect(cartoes.length).toBe(6)
+    for (const c of cartoes) expect(passos).toContain(`${c.fen} ${c.solucao[0]}`)
+  })
   it('a revisão de peças tem uma única captura possível', () => {
     for (const d of REVISAO.filter((r) => r.instrucao.startsWith('Capture'))) {
       const capturas = criarJogo(d.fen).moves({ verbose: true }).filter((l) => l.captured).map(uci)
@@ -134,7 +151,10 @@ describe('desafios', () => {
 
 describe('exercícios por tema', () => {
   const VALOR: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 }
-  const doTema = (id: string) => TEMAS.find((t) => t.id === id)!.exercicios
+  const doTema = (id: string) => {
+    const { series } = TEMAS.find((t) => t.id === id)!
+    return EXERCICIOS.filter((e) => Object.values(series).flat().includes(e.id))
+  }
   const casos = (...ids: string[]) => ids.flatMap(doTema).map((d) => [d.id, d] as const)
   /** Pontos do aluno menos os do adversário. */
   const pontos = (fen: string, aluno: string) =>
@@ -272,8 +292,8 @@ it('setas das dicas partem de uma peça e as posições existem', () => {
 })
 
 it('todo [[termo]] existe no glossário', () => {
-  const tudo = JSON.stringify([LICOES, TEMAS, DICAS, PECAS_LICOES, ESPECIAIS, REVISAO])
-  const usados = [...tudo.matchAll(/\[\[([^\]|\"{[]+)(?:\|[^\]]+)?\]\]/g)].map((m) => m[1])
+  const tudo = JSON.stringify([LICOES, TEMAS, EXERCICIOS, DICAS, PECAS_LICOES, ESPECIAIS, REVISAO, LINHAS, METODOS])
+  const usados = [...tudo.matchAll(/\[\[([a-zà-ú][^\]|\"{[]+)(?:\|[^\]]+)?\]\]/g)].map((m) => m[1])
   expect(usados.length).toBeGreaterThan(5)
   for (const t of usados) expect(Object.keys(GLOSSARIO)).toContain(t)
 })

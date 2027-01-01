@@ -52,12 +52,12 @@ export function comVezDe(fen: string, cor: Color) {
   return partes.join(' ')
 }
 
-export const ehPromocao = (lances: Move[], de: Square, para: Square) =>
-  lances.some((l) => l.from === de && l.to === para && l.promotion)
-
 export function casaDoRei(jogo: Chess, cor: Color): Square | null {
   return jogo.findPiece({ type: 'k', color: cor })[0] ?? null
 }
+
+/** "Peão de e2 para e4", sem o aviso de xeque no fim. */
+export const falar = (l: Move) => descreverLance(l).replace(/\. Xeque.*$/, '')
 
 /** Frase completa de um lance, para leitores de tela e para o resumo da partida. */
 export function descreverLance(l: Move): string {
@@ -73,14 +73,17 @@ export function descreverLance(l: Move): string {
 }
 
 /** Peças que cada lado capturou e a vantagem em pontos de quem joga de `cor`. */
-export function placar(historico: Move[], jogo: Chess) {
+export function placar(historico: Move[], fen: string) {
   const capturas: Record<Color, PieceSymbol[]> = { w: [], b: [] }
   for (const l of historico) if (l.captured) capturas[l.color].push(l.captured)
   const ordem = (a: PieceSymbol, b: PieceSymbol) => PECAS[b].valor - PECAS[a].valor || a.localeCompare(b)
   capturas.w.sort(ordem)
   capturas.b.sort(ordem)
   let saldoBrancas = 0
-  for (const linha of jogo.board()) for (const p of linha) if (p) saldoBrancas += (p.color === 'w' ? 1 : -1) * PECAS[p.type].valor
+  for (const letra of fen.split(' ')[0]) {
+    const tipo = letra.toLowerCase()
+    if (tipo in PECAS) saldoBrancas += (letra === tipo ? -1 : 1) * PECAS[tipo as PieceSymbol].valor
+  }
   return { capturas, saldoBrancas }
 }
 

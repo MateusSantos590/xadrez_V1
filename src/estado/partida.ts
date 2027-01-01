@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { criarJogo, FEN_INICIAL, verificarFim, type Color, type Move } from '../xadrez/regras'
 import { ehNivel, type NivelId } from '../dados/niveis'
 import type { Forca, Tropeco } from '../xadrez/motor'
 import { pensar } from '../xadrez/pensador'
 import { gravarJson, lerJson } from './guardar'
 
-/** Tempo mínimo da resposta, para o computador parecer uma pessoa pensando. */
-const RESPOSTA_MS = 600
+/** Quanto uma pessoa demora: pouco na abertura e para recapturar, mais quando há o que escolher. */
+function demora(lances: string[], ultimo: Move | undefined, san: string) {
+  const recaptura = !!ultimo?.captured && san.includes(`x${ultimo.to}`)
+  const naPonta = recaptura || lances.length < 8
+  return naPonta ? 450 + Math.random() * 300 : 650 + Math.random() * 650
+}
 /** A pausa espera a peça pousar: interromper no meio do movimento assusta. */
 const PAUSA_MS = 350
 
@@ -14,6 +18,11 @@ function montar(inicio: string, lances: string[]) {
   const jogo = criarJogo(inicio)
   lances.forEach((l) => jogo.move(l))
   return jogo
+}
+
+function abrir(inicio: string, lances: string[]) {
+  const jogo = criarJogo(inicio)
+  return { jogo, historico: lances.map((l) => jogo.move(l)) }
 }
 
 type Opcoes = {
@@ -30,18 +39,17 @@ type Opcoes = {
 
 /** Uma partida contra o computador. */
 export function usePartida({ humano, forca, inicio = FEN_INICIAL, lances = [], esperar = false, conferir = false }: Opcoes) {
-  const [jogo, setJogo] = useState(() => montar(inicio, lances))
-  // O chess.js altera o próprio objeto; este contador avisa o React que algo mudou.
-  const [versao, setVersao] = useState(0)
+  // O chess.js altera o próprio objeto. A lista de lances anda junto com ele e avisa o React que algo mudou:
+  // pedi-la pronta ao chess.js refaria a partida inteira a cada lance.
+  const [{ jogo, historico }, setPartida] = useState(() => abrir(inicio, lances))
   const [parada, setParada] = useState<{ lances: string[]; tropeco: Tropeco } | null>(null)
   /** Lances da partida no momento em que o aluno disse "manter": ali o professor não pergunta de novo. */
   const [mantidos, setMantidos] = useState<string[] | null>(null)
 
   const visao = useMemo(() => {
-    const historico = jogo.history({ verbose: true })
     const l = historico.at(-1)
     return {
-      fen: jogo.fen(),
+      fen: l?.after ?? inicio,
       historico,
       lances: historico.map((x) => x.san),
       ultimo: l ? { de: l.from, para: l.to } : null,
@@ -49,13 +57,19 @@ export function usePartida({ humano, forca, inicio = FEN_INICIAL, lances = [], e
       vez: jogo.turn(),
       xeque: jogo.isCheck(),
     }
-    // `versao` não é lida aqui, mas é ela que diz que `jogo` mudou por dentro.
-  }, [jogo, versao])
+  }, [jogo, historico, inicio])
 
-  const mexer = useCallback((f: () => void) => {
-    f()
-    setVersao((v) => v + 1)
-  }, [])
+  const jogar = useCallback(
+    (lance: string | { from: string; to: string; promotion?: string }) => {
+      const l = jogo.move(lance)
+      setPartida({ jogo, historico: [...historico, l] })
+    },
+    [jogo, historico],
+  )
+  const voltarPara = (n: number) => {
+    for (let i = historico.length; i > n; i--) jogo.undo()
+    setPartida({ jogo, historico: historico.slice(0, n) })
+  }
 
   const tropeco = parada?.lances === visao.lances ? parada.tropeco : null
   const pensando = !esperar && !visao.fim && visao.vez !== humano && !tropeco
@@ -72,10 +86,10 @@ export function usePartida({ humano, forca, inicio = FEN_INICIAL, lances = [], e
       if (erro) return depois(PAUSA_MS, () => setParada({ lances: visao.lances, tropeco: erro }))
       if (!valendo) return
       const san = await pensar({ tipo: 'jogar', forca, ...partida })
-      if (san) depois(RESPOSTA_MS, () => mexer(() => jogo.move(san)))
+      if (san) depois(demora(visao.lances, visao.historico.at(-1), san), () => jogar(san))
     })()
     return () => void (valendo = false)
-  }, [pensando, confere, forca, jogo, inicio, visao.lances, mexer])
+  }, [pensando, confere, forca, inicio, visao, jogar])
 
   return {
     jogo,
@@ -90,22 +104,15 @@ export function usePartida({ humano, forca, inicio = FEN_INICIAL, lances = [], e
     /** A resposta do computador veio depois de um lance que o aluno quis manter. */
     manteve: !!mantidos && mantidos.length === visao.lances.length - 1 && mantidos.every((l, i) => l === visao.lances[i]),
     /** Tira só o lance que está em discussão. */
-    tentarDeNovo: () => mexer(() => jogo.undo()),
-    jogar: (l: Move) => mexer(() => jogo.move({ from: l.from, to: l.to, promotion: l.promotion })),
+    tentarDeNovo: () => voltarPara(historico.length - 1),
+    jogar: (l: Move) => jogar({ from: l.from, to: l.to, promotion: l.promotion }),
     /** Volta até a última vez do aluno: o lance dele e, se houve, a resposta. */
-    desfazer: () =>
-      mexer(() => {
-        jogo.undo()
-        if (jogo.turn() !== humano) jogo.undo()
-      }),
-    podeDesfazer: visao.historico.some((l) => l.color === humano),
+    desfazer: () => voltarPara(historico.findLastIndex((l) => l.color === humano)),
+    podeDesfazer: historico.some((l) => l.color === humano),
     /** Retoma a partida de um ponto anterior (contado em meios-lances). */
-    voltarPara: (n: number) =>
-      mexer(() => {
-        while (jogo.history().length > n) jogo.undo()
-      }),
+    voltarPara,
     /** Começa do zero, ou retoma uma sequência de lances guardada. */
-    nova: (lances: string[] = []) => setJogo(montar(inicio, lances)),
+    nova: (lances: string[] = []) => setPartida(abrir(inicio, lances)),
   }
 }
 
@@ -132,3 +139,22 @@ export function validarPartida(d: unknown): PartidaSalva | null {
 
 export const lerPartida = () => validarPartida(lerJson(CHAVE))
 export const salvarPartida = (p: PartidaSalva | null) => gravarJson(CHAVE, p)
+
+let versao = 0
+const ouvintes = new Set<() => void>()
+/** Troca a partida em andamento por outra, começada em outro lugar do site. Quem usa leva a pessoa até ela. */
+export function trocarPartida(p: PartidaSalva) {
+  salvarPartida(p)
+  versao++
+  ouvintes.forEach((f) => f())
+}
+/** Muda quando a partida é trocada por fora: serve de chave para a tela da partida recomeçar do que está salvo. */
+export const useVersaoDaPartida = () =>
+  useSyncExternalStore(
+    (f) => {
+      ouvintes.add(f)
+      return () => ouvintes.delete(f)
+    },
+    () => versao,
+    () => 0,
+  )

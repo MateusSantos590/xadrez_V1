@@ -1,34 +1,17 @@
+import { explicarSolucao, pedir, procurar, type Golpe } from '../xadrez/golpes'
+import { comArtigo, criarJogo, type Square } from '../xadrez/regras'
+import { BANCO, MISTO } from './banco'
+import { temaDe } from './temas'
 import type { Desafio } from './tipos'
 
-export type Exercicio = Desafio & { titulo: string }
-
-export type Tema = {
-  id: string
-  nome: string
-  /** Nome para o botão do tema, onde cabe pouca coisa. */
-  curto: string
-  /** O golpe em uma linha, para quem nunca ouviu o nome. Aparece na lista de temas. */
-  frase: string
-  /** Os temas aparecem juntos por grupo, na ordem do arquivo. */
-  grupo: 'Para começar' | 'Xeque-mate' | 'Golpes para ganhar peças'
-  /** O que o professor diz antes do primeiro lance: a ideia que os exercícios do tema treinam. */
-  ideia: string
-  exercicios: Exercicio[]
-}
+/** Os escritos à mão têm nome próprio; os do banco levam o nome do tema. */
+export type Exercicio = Desafio & { titulo?: string }
 
 const MATE = 'Dê [[xeque-mate]] em 1 lance.'
 const MATE_2 = 'Dê [[xeque-mate]] em 2 lances.'
 
-/** Do mais simples ao mais difícil. Cada tema treina uma ideia só. */
-export const TEMAS: Tema[] = [
-  {
-    id: 'capturas',
-    nome: 'Capturas',
-    curto: 'Capturas',
-    frase: 'Tire do tabuleiro uma peça que ficou sem proteção.',
-    grupo: 'Para começar',
-    ideia: 'Toque em uma peça sua para ver aonde ela pode ir. Antes de capturar, veja se alguém protege o alvo.',
-    exercicios: [
+/** Escritos um a um, com explicação própria para cada erro previsível. São a série fácil de cada tema. */
+const ESCRITOS: Exercicio[] = [
       {
         id: 'peao-captura',
         titulo: 'Peça solta',
@@ -91,16 +74,6 @@ export const TEMAS: Tema[] = [
         erros: { d1d5: 'O peão captura sua torre, que vale 5 pontos, e o bispo vale só 3. Comece pelo cavalo.' },
         erroGeral: 'Esse lance não captura o bispo, e ele escapa no próximo lance.',
       },
-    ],
-  },
-  {
-    id: 'abertura',
-    nome: 'Abertura',
-    curto: 'Abertura',
-    frase: 'Os primeiros lances da partida: ocupar o centro e soltar as peças.',
-    grupo: 'Para começar',
-    ideia: 'No começo da partida, ponha um peão no centro, tire cavalos e bispos de casa e proteja o rei.',
-    exercicios: [
       {
         id: 'abertura-centro',
         titulo: 'O primeiro lance',
@@ -197,17 +170,6 @@ export const TEMAS: Tema[] = [
         erroGeral:
           'É um lance permitido, mas deixa o rei no meio. No roque, o rei anda duas casas para o lado da torre.',
       },
-    ],
-  },
-  {
-    id: 'mate-1',
-    nome: 'Xeque-mate em 1',
-    curto: 'Mate em 1',
-    frase: 'Ache o lance que termina a partida.',
-    grupo: 'Xeque-mate',
-    ideia:
-      'Confira três coisas: o rei foge? Alguém entra na frente? Alguém captura quem ataca? Se as três respostas forem “não”, é mate.',
-    exercicios: [
       {
         id: 'mate-escada',
         titulo: 'Mate da escada',
@@ -281,16 +243,6 @@ export const TEMAS: Tema[] = [
           e5g6: 'É xeque, mas o peão de h7 captura o cavalo. Procure uma casa que os peões não alcancem.',
         },
       },
-    ],
-  },
-  {
-    id: 'mate-2',
-    nome: 'Xeque-mate em 2',
-    curto: 'Mate em 2',
-    frase: 'Dois lances seus até o rei ficar sem saída.',
-    grupo: 'Xeque-mate',
-    ideia: 'São dois lances seus. Comece procurando um xeque, porque ele deixa poucas respostas ao adversário.',
-    exercicios: [
       {
         id: 'mate2-escada',
         titulo: 'Escada de lado',
@@ -355,16 +307,6 @@ export const TEMAS: Tema[] = [
         erros: { h6f7: 'É xeque, mas a torre de f8 captura o cavalo. Primeiro, faça essa torre sair de f8.' },
         erroGeral: 'Esse lance dá tempo para as pretas. Procure o xeque que obriga a torre a ir para g8.',
       },
-    ],
-  },
-  {
-    id: 'duplo',
-    nome: 'Ataque duplo',
-    curto: 'Duplo',
-    frase: 'Uma peça sua ataca duas ao mesmo tempo.',
-    grupo: 'Golpes para ganhar peças',
-    ideia: 'Um lance, dois alvos. O adversário só joga uma vez, então um dos alvos fica para você.',
-    exercicios: [
       {
         id: 'garfo-cavalo',
         titulo: 'Garfo de cavalo',
@@ -439,16 +381,6 @@ export const TEMAS: Tema[] = [
         dicaCasa: 'Capture o peão de h7 com o bispo.',
         erroGeral: 'Sem xeque, a dama preta tem tempo de escapar ou de capturar sua torre.',
       },
-    ],
-  },
-  {
-    id: 'triplo',
-    nome: 'Ataque triplo',
-    curto: 'Triplo',
-    frase: 'Uma peça sua ataca três ao mesmo tempo.',
-    grupo: 'Golpes para ganhar peças',
-    ideia: 'Agora são três alvos com um lance só. Depois do ataque, capture o que vale mais.',
-    exercicios: [
       {
         id: 'triplo-cavalo',
         titulo: 'Rei, dama e torre',
@@ -517,16 +449,6 @@ export const TEMAS: Tema[] = [
         },
         erroGeral: 'Esse lance não ataca os três. Procure uma casa que alcance e1, e3 e a1 com o L do cavalo.',
       },
-    ],
-  },
-  {
-    id: 'cravada',
-    nome: 'Cravada',
-    curto: 'Cravada',
-    frase: 'A peça não pode sair, porque atrás dela há outra que vale mais.',
-    grupo: 'Golpes para ganhar peças',
-    ideia: 'Uma peça está cravada quando não pode sair do lugar: atrás dela há outra que vale mais.',
-    exercicios: [
       {
         id: 'cravada-cavalo',
         titulo: 'Crave o cavalo',
@@ -586,16 +508,6 @@ export const TEMAS: Tema[] = [
         erros: { e1e7: 'O rei captura sua torre: você ganha 3 pontos e perde 5. Olhe para a torre preta em d5.' },
         erroGeral: 'Esse lance deixa a torre preta escapar. Repare em quem impede o cavalo de sair de e7.',
       },
-    ],
-  },
-  {
-    id: 'espeto',
-    nome: 'Espeto',
-    curto: 'Espeto',
-    frase: 'A peça que vale mais foge, e você captura a que estava atrás.',
-    grupo: 'Golpes para ganhar peças',
-    ideia: 'Parece a cravada ao contrário: a peça que vale mais está na frente. Ela foge, e você captura a de trás.',
-    exercicios: [
       {
         id: 'espeto-torre',
         titulo: 'Rei na frente, dama atrás',
@@ -653,8 +565,104 @@ export const TEMAS: Tema[] = [
         erros: { a8d8: 'É xeque, mas a dama branca captura sua torre pela diagonal.' },
         erroGeral: 'Esse lance não ataca pela linha 4. É nela que estão o rei e a dama.',
       },
-    ],
-  },
 ]
 
-export const EXERCICIOS: Exercicio[] = TEMAS.flatMap((t) => t.exercicios)
+const LETRA: Record<string, Golpe> = {
+  m: 'mate',
+  s: 'solta',
+  f: 'falsa',
+  d: 'defesa',
+  g: 'garfo',
+  c: 'crava',
+  a: 'ataca-cravada',
+  e: 'espeto',
+  b: 'descoberto',
+  p: 'defensor',
+  v: 'desvio',
+  x: 'presa',
+  q: 'promocao',
+}
+
+/** Uma linha do banco vira um exercício inteiro: o pedido, as dicas e a explicação saem da própria posição. */
+function montar(id: string, linha: string): Exercicio {
+  const [letra, posicao, ultimo, lances] = linha.split('|')
+  const golpe = LETRA[letra]
+  const fen = `${posicao} 0 1`
+  const solucao = lances.split(' ')
+  const primeiro = criarJogo(fen).move({ from: solucao[0].slice(0, 2), to: solucao[0].slice(2, 4), promotion: solucao[0][4] })
+  const peca = comArtigo(primeiro.piece)
+  const { parciais, acerto } = explicarSolucao(fen, solucao, golpe)
+  return {
+    id,
+    fen,
+    golpe,
+    ultimo: { de: ultimo.slice(0, 2) as Square, para: ultimo.slice(2, 4) as Square },
+    instrucao: pedir(golpe, (solucao.length + 1) / 2),
+    objetivo: golpe === 'mate' || acertaMate(fen, solucao) ? 'mate' : 'lance',
+    solucao,
+    parciais,
+    acerto,
+    dicaPeca: `Quem joga é ${peca} que está em ${primeiro.from}.`,
+    dicaCasa: primeiro.captured
+      ? `Capture ${comArtigo(primeiro.captured)} em ${primeiro.to}.`
+      : `Leve ${peca} para ${primeiro.to}${primeiro.promotion ? ` e escolha ${comArtigo(primeiro.promotion)}` : ''}.`,
+    erroGeral: procurar(golpe),
+  }
+}
+
+function acertaMate(fen: string, solucao: string[]) {
+  const jogo = criarJogo(fen)
+  solucao.forEach((l) => jogo.move({ from: l.slice(0, 2), to: l.slice(2, 4), promotion: l[4] }))
+  return jogo.isCheckmate()
+}
+
+const prontos = new Map(ESCRITOS.map((e) => [e.id, e]))
+
+/** Procura a linha do banco pelo id: `duplo-m3` é a terceira do ataque duplo médio, e `misto-4-7`, a sétima do degrau 4. */
+function linhaDe(id: string): string | undefined {
+  const misto = id.match(/^misto-(\d+)-(\d+)$/)
+  if (misto) return MISTO[+misto[1]]?.split('\n')[+misto[2]]
+  const m = id.match(/^(.+-[fmd])(\d)$/)
+  return m ? BANCO[m[1]]?.split('\n')[+m[2] - 1] : undefined
+}
+
+/** O exercício pelo id. Montar custa alguns milissegundos, então cada um só é montado quando aparece. */
+export function exercicio(id: string): Exercicio {
+  let e = prontos.get(id)
+  if (!e) {
+    e = montar(id, linhaDe(id)!)
+    prontos.set(id, e)
+  }
+  return e
+}
+
+export const NOME_DO_GOLPE: Record<Golpe, string> = {
+  mate: 'Xeque-mate',
+  solta: 'Peça solta',
+  falsa: 'Proteção de mentira',
+  defesa: 'Saída do xeque',
+  garfo: 'Ataque duplo',
+  crava: 'Cravada',
+  'ataca-cravada': 'Cravada',
+  espeto: 'Espeto',
+  descoberto: 'Ataque descoberto',
+  defensor: 'Tire o defensor',
+  desvio: 'Desvio',
+  presa: 'Peça encurralada',
+  promocao: 'Promoção',
+}
+
+/**
+ * O mesmo exercício sem contar qual é o golpe, como acontece na partida. O nome do golpe aparece quando a pessoa
+ * acerta, e a primeira dica diz o que procurar.
+ */
+export function semAviso(e: Exercicio): Exercicio {
+  const golpe = e.golpe && NOME_DO_GOLPE[e.golpe]
+  const nome = golpe ?? temaDe(e.id)?.nome
+  return {
+    ...e,
+    instrucao: 'Ache o melhor lance.',
+    acerto: nome && nome !== 'Xeque-mate' && nome !== 'Saída do xeque' ? `${nome}. ${e.acerto}` : e.acerto,
+    dicaPeca: e.golpe ? `${procurar(e.golpe)} ${e.dicaPeca}` : e.dicaPeca,
+  }
+}

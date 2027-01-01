@@ -17,15 +17,14 @@ function Quadro({ casas }: { casas: Casa[] }) {
   )
 }
 
-/** Uma posição inteira. */
-export const Posicao = ({ fen }: { fen: string }) => (
-  <Quadro
-    casas={criarJogo(fen)
-      .board()
-      .flat()
-      .map((peca) => ({ peca }))}
-  />
-)
+/** Uma posição inteira, vista do lado de quem joga. */
+export function Posicao({ fen, virado = false }: { fen: string; virado?: boolean }) {
+  const casas = criarJogo(fen)
+    .board()
+    .flat()
+    .map((peca) => ({ peca }))
+  return <Quadro casas={virado ? casas.reverse() : casas} />
+}
 
 const MEIO = 2
 const ANDA: Record<PieceSymbol, (dx: number, dy: number) => boolean> = {
