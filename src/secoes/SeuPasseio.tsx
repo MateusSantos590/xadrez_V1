@@ -44,7 +44,7 @@ export function SeuPasseio() {
             </>
           ) : (
             <>
-              <a href={`#${proxima?.secao ?? 'jogar'}`} className="botao botao-verde">
+              <a href={`#${proxima?.secao ?? 'jogar'}`} className="botao">
                 {!proxima ? 'Jogar uma partida' : feitas ? 'Continuar' : 'Começar'}
               </a>
               {feitas > 0 && (

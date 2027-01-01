@@ -135,18 +135,19 @@ export function PassoSequencia({ passo, topo, acoes, onFeito }: Props<'sequencia
           >
             <ArrowLeft aria-hidden />
           </button>
-          {n === total ? (
-            <button type="button" className="botao" onClick={() => ir(0)}>
-              <RotateCcw aria-hidden />
-              Ver de novo
-            </button>
-          ) : (
+          {n < total && (
             <button type="button" className="botao botao-verde" onClick={() => ir(n + 1)}>
               Próximo lance
               <ArrowRight aria-hidden />
             </button>
           )}
           {acoes}
+          {n === total && (
+            <button type="button" className="botao botao-liso" onClick={() => ir(0)}>
+              <RotateCcw aria-hidden />
+              Ver de novo
+            </button>
+          )}
         </>
       }
     />

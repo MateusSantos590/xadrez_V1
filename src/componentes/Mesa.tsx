@@ -1,5 +1,5 @@
 import { CircleCheck, CircleX, Lightbulb } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Retrato } from './Retrato'
 
 /** Arrumação padrão de toda tela com tabuleiro: enunciado, tabuleiro, resposta e botões. */
@@ -24,10 +24,20 @@ const DESENHO = {
   dica: <Lightbulb aria-hidden />,
 }
 
-/** Fala do professor. Leitores de tela anunciam cada mudança. */
+/**
+ * Fala do professor. Leitores de tela anunciam cada mudança. No celular ela fica embaixo do tabuleiro: quando o
+ * professor corrige, a fala entra na tela; quando a pessoa acerta, entra também o botão de seguir.
+ */
 export function Balao({ tom = 'neutro', children }: { tom?: Tom; children: ReactNode }) {
+  const fala = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const base = fala.current?.closest('.base')
+    if (tom === 'neutro' || !base) return
+    const alvo = tom === 'certo' ? (base.querySelector('.acoes') ?? fala.current) : fala.current
+    alvo!.scrollIntoView({ block: 'nearest' })
+  }, [tom])
   return (
-    <div role="status" className="fala">
+    <div ref={fala} role="status" className="fala">
       <Retrato quem="professor" />
       {/* a chave reinicia a animação quando o tom muda */}
       <div key={tom} className="balao" data-tom={tom}>
@@ -80,7 +90,8 @@ export function Cabeca({
       {placar && (
         <div className="placar">
           <p>
-            {placar.feitas} de {placar.total} {placar.texto}
+            {placar.feitas} de {placar.total}
+            <span className="unidade"> {placar.texto}</span>
           </p>
           <Barra feitas={placar.feitas} total={placar.total} rotulo={placar.rotulo} />
         </div>

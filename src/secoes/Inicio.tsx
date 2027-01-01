@@ -1,10 +1,13 @@
-import { GraduationCap, RotateCcw } from 'lucide-react'
-import { useState } from 'react'
+import { Layers, Play, RotateCcw } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Peca } from '../componentes/Peca'
 import { Retrato } from '../componentes/Retrato'
+import { Semana } from '../componentes/Semana'
 import { Tabuleiro } from '../componentes/Tabuleiro'
 import { PECAS_LICOES } from '../dados/pecas'
-import { usePartida } from '../estado/partida'
-import { proximaAtividade, resumo, resumoDe, useProgresso } from '../estado/progresso'
+import { useAba } from '../estado/aba'
+import { lerPartida, usePartida } from '../estado/partida'
+import { paraRevisar, proximaAtividade, resumo, resumoDe, useProgresso } from '../estado/progresso'
 import { porQueEIlegal } from '../xadrez/explicar'
 import type { Square } from '../xadrez/regras'
 import { MENU } from './abas'
@@ -24,8 +27,14 @@ const CAMINHO = [
 export function Inicio() {
   const p = usePartida('w', 'facil', POSICAO)
   const progresso = useProgresso()
-  const { feitas, total } = resumo(progresso)
+  const { feitas } = resumo(progresso)
   const proxima = proximaAtividade(progresso)
+  const aba = useAba()
+  // Lida de novo a cada volta ao início: a partida pode ter começado ou acabado na outra tela.
+  const partida = useMemo(() => (aba === 'inicio' ? lerPartida() : null), [aba])
+  const primeiraVez = !feitas && !partida && !progresso.dias.length
+  const cartoes = Math.min(5, paraRevisar(progresso).length)
+  const tela = proxima?.secao === 'licoes' && progresso.parada?.licao === proxima.id ? `, tela ${progresso.parada.tela + 1}` : ''
   const [casa, setCasa] = useState<Square | null>('f3')
   const [aviso, setAviso] = useState<string | null>(null)
 
@@ -42,32 +51,71 @@ export function Inicio() {
       <div className="grid items-center gap-x-[clamp(1.5rem,3.4vw,4rem)] gap-y-7 min-[56rem]:grid-cols-[minmax(0,var(--tab))_minmax(19rem,1fr)]">
         <div className="min-[56rem]:order-last min-[56rem]:text-center">
           <h1 id="t-inicio" tabIndex={-1} className="outline-none">
-            Aprenda xadrez jogando, do zero.
+            {primeiraVez ? 'Aprenda xadrez jogando, do zero.' : proxima ? 'Seu próximo passo' : 'Você fez tudo. Agora é jogar.'}
           </h1>
-          <p className="mt-4 text-lg min-[56rem]:mx-auto min-[56rem]:max-w-[34ch] sm:text-xl sm:leading-snug">
-            Você aprende uma regra por vez e já treina no tabuleiro, sem cadastro e sem pressa.
-          </p>
-          <div className="mt-7 grid gap-4">
-            <a href={`#${feitas > 0 && proxima ? proxima.secao : 'pecas'}`} className="botao botao-verde botao-heroi">
-              <GraduationCap aria-hidden />
-              <span>
-                {!feitas ? 'Começar a aprender' : proxima ? 'Continuar de onde parei' : 'Rever as peças'}
-                <small>
-                  {!feitas
-                    ? 'Primeiro as peças, depois as regras'
-                    : proxima
-                      ? `${feitas} de ${total} feitas. A próxima é “${proxima.nome}”`
-                      : `Você já fez todas as ${total} atividades`}
-                </small>
-              </span>
-            </a>
-            <a href="#jogar" className="botao botao-heroi">
-              <Retrato quem="facil" />
-              <span>
-                Jogar contra o computador
-                <small>Nível fácil ou médio, com dicas</small>
-              </span>
-            </a>
+          {primeiraVez && (
+            <p className="mt-3 text-lg min-[56rem]:mx-auto min-[56rem]:max-w-[34ch] sm:text-xl sm:leading-snug">
+              Uma regra por vez, direto no tabuleiro. Não precisa de cadastro.
+            </p>
+          )}
+          <div className="mt-6 grid gap-4">
+            {primeiraVez ? (
+              <>
+                <h2>Você já jogou xadrez?</h2>
+                <a href="#pecas" className="botao botao-verde botao-heroi">
+                  <Peca tipo="k" cor="w" />
+                  <span>
+                    Nunca joguei
+                    <small>Comece pelo rei. São só dois lances.</small>
+                  </span>
+                </a>
+                <a href="#jogar" className="botao botao-heroi">
+                  <Retrato quem="facil" />
+                  <span>
+                    Já sei mover as peças
+                    <small>Jogue contra o computador, com dicas.</small>
+                  </span>
+                </a>
+              </>
+            ) : (
+              <>
+                {proxima && (
+                  <a href={`#${proxima.secao}`} className="botao botao-verde botao-heroi">
+                    <Play aria-hidden />
+                    <span>
+                      {feitas ? 'Continuar' : 'Começar'}
+                      <small>
+                        {proxima.nome}
+                        {tela}
+                      </small>
+                    </span>
+                  </a>
+                )}
+                {(partida || proxima?.secao !== 'jogar') && (
+                  <a href="#jogar" className={`botao botao-heroi ${proxima ? '' : 'botao-verde'}`}>
+                    <Retrato quem={partida?.nivel ?? 'facil'} />
+                    <span>
+                      {partida ? 'Voltar à partida' : 'Jogar contra o computador'}
+                      <small>
+                        {partida
+                          ? `Você parou no lance ${Math.ceil(partida.lances.length / 2)}`
+                          : 'Nível fácil ou médio, com dicas'}
+                      </small>
+                    </span>
+                  </a>
+                )}
+                {cartoes > 0 && (
+                  <a href="#revisao" className="botao botao-heroi">
+                    <Layers aria-hidden />
+                    <span>
+                      {cartoes === 1 ? 'Revisar 1 cartão' : `Revisar ${cartoes} cartões`}
+                      <small>Para não esquecer o que já aprendeu</small>
+                    </span>
+                  </a>
+                )}
+                <Semana />
+              </>
+            )}
           </div>
         </div>
         <div className="ponta-a-ponta">

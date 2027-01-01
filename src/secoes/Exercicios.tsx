@@ -1,11 +1,12 @@
 import { ArrowRight, Check, Layers } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Desafio } from '../componentes/Desafio'
 import { Cabeca, voltarAoTitulo } from '../componentes/Mesa'
+import { ProximoPasso } from '../componentes/ProximoPasso'
 import { EXERCICIOS, TEMAS, type Tema } from '../dados/exercicios'
-import { REVISAO, type Cartao } from '../dados/revisao'
-import { useAoAbrir } from '../estado/aba'
-import { concluir, registrarRevisao, useProgresso, type Progresso } from '../estado/progresso'
+import { REVISAO } from '../dados/revisao'
+import { REVISAO as ENDERECO_DA_REVISAO, useAoAbrir } from '../estado/aba'
+import { concluir, paraPraticar, paraRevisar, registrarRevisao, useProgresso } from '../estado/progresso'
 import { MENU } from './abas'
 import { ICONE_DO_TEMA } from './temas'
 
@@ -14,7 +15,16 @@ export function Exercicios() {
   const { exercicios: feitos } = progresso
   const porFazer = (lista = EXERCICIOS) => lista.find((e) => !feitos.includes(e.id))
   const [id, setId] = useState(() => (porFazer() ?? EXERCICIOS[0]).id)
-  const [revisando, setRevisando] = useState(false)
+  const [revisando, setRevisando] = useState(location.hash === ENDERECO_DA_REVISAO)
+  useEffect(() => {
+    // Chegar por “Revisar” abre a revisão; tocar em Exercícios no menu, dali, volta aos temas.
+    const ver = (e: HashChangeEvent) => {
+      if ([e.oldURL, e.newURL].some((url) => url.endsWith(ENDERECO_DA_REVISAO)))
+        setRevisando(location.hash === ENDERECO_DA_REVISAO)
+    }
+    window.addEventListener('hashchange', ver)
+    return () => window.removeEventListener('hashchange', ver)
+  }, [])
   const [agora, setAgora] = useState(false) // resolveu o exercício que está na tela
   const titulo = useRef<HTMLHeadingElement>(null)
 
@@ -25,7 +35,7 @@ export function Exercicios() {
   const resolvidos = EXERCICIOS.filter((e) => feitos.includes(e.id)).length
   const proximo = EXERCICIOS[i + 1] ?? porFazer() ?? EXERCICIOS[0]
   const outroTema = temaDe(proximo.id) !== tema && temaDe(proximo.id)
-  const cartoes = vencidos(progresso, Date.now()).length
+  const cartoes = paraRevisar(progresso).length
 
   // Quem volta para a aba com o exercício resolvido encontra o próximo por resolver.
   useAoAbrir('exercicios', () => {
@@ -53,9 +63,7 @@ export function Exercicios() {
         icone={MENU.exercicios.icone}
         titulo="Exercícios"
         placar={{ feitas: resolvidos, total: EXERCICIOS.length, texto: 'resolvidos', rotulo: 'Exercícios resolvidos' }}
-      >
-        Escolha um tema. Se travar, peça uma dica.
-      </Cabeca>
+      />
       <ul className="temas">
         {TEMAS.map((t) => {
           const prontos = t.exercicios.filter((e) => feitos.includes(e.id)).length
@@ -136,14 +144,15 @@ export function Exercicios() {
           }}
           acoes={
             agora && resolvidos === EXERCICIOS.length ? (
-              <a href="#jogar" className="botao botao-verde">
-                Jogar uma partida
+              <ProximoPasso />
+            ) : agora ? (
+              <button type="button" className="botao botao-verde" onClick={() => abrir(proximo.id)}>
+                {outroTema ? `Próximo tema: ${outroTema.curto}` : 'Continuar'}
                 <ArrowRight aria-hidden />
-              </a>
+              </button>
             ) : (
-              <button type="button" className={`botao ${agora ? 'botao-verde' : ''}`} onClick={() => abrir(proximo.id)}>
-                {outroTema ? `Próximo tema: ${outroTema.curto}` : 'Próximo'}
-                <ArrowRight aria-hidden />
+              <button type="button" className="botao botao-liso" onClick={() => abrir(proximo.id)}>
+                Pular
               </button>
             )
           }
@@ -158,13 +167,6 @@ export function Exercicios() {
 
 const POR_SESSAO = 5
 
-/** Cartões à espera. Os golpes que a pessoa já praticou nos exercícios vêm primeiro. */
-function vencidos(p: Progresso, agora: number) {
-  const praticados = TEMAS.filter((t) => t.exercicios.some((e) => p.exercicios.includes(e.id))).map((t) => t.id)
-  const vez = (c: Cartao) => (c.tema && praticados.includes(c.tema) ? 0 : 1)
-  return REVISAO.filter((c) => (p.revisao[c.id]?.proxima ?? 0) <= agora).sort((a, b) => vez(a) - vez(b))
-}
-
 /** Revisão espaçada: o que você erra volta logo; o que você acerta demora mais para voltar. */
 function Revisao() {
   const progresso = useProgresso()
@@ -172,12 +174,12 @@ function Revisao() {
   const [resolvido, setResolvido] = useState<boolean | null>(null)
   const [rodada, setRodada] = useState(0)
   const titulo = useRef<HTMLHeadingElement>(null)
-  const paraHoje = vencidos(progresso, Date.now())
+  const paraHoje = paraRevisar(progresso)
   const cartao = fila?.length ? REVISAO.find((c) => c.id === fila[0])! : null
 
   const focar = () => requestAnimationFrame(() => voltarAoTitulo(titulo.current))
   const comecar = () => {
-    const lista = paraHoje.length ? paraHoje : REVISAO
+    const lista = paraHoje.length ? paraHoje : paraPraticar(progresso)
     setFila(lista.slice(0, POR_SESSAO).map((c) => c.id))
     setResolvido(null)
     setRodada((r) => r + 1)
@@ -210,18 +212,11 @@ function Revisao() {
             setResolvido(limpo)
           }}
           acoes={
-            <button
-              type="button"
-              className={`botao ${resolvido === null ? '' : 'botao-verde'}`}
-              disabled={resolvido === null}
-              onClick={seguir}
-            >
-              {resolvido === false
-                ? 'Próximo (este volta no fim)'
-                : resolvido && fila!.length === 1
-                  ? 'Terminar revisão'
-                  : 'Próximo cartão'}
-            </button>
+            resolvido !== null && (
+              <button type="button" className="botao botao-verde" onClick={seguir}>
+                {!resolvido ? 'Próximo (este volta no fim)' : fila!.length === 1 ? 'Terminar revisão' : 'Próximo cartão'}
+              </button>
+            )
           }
         />
       ) : (
@@ -231,19 +226,18 @@ function Revisao() {
               {fila ? 'Revisão feita!' : 'Revisão rápida'}
             </h2>
             <p className="mt-2">
-              São cartões de 1 lance sobre peças, aberturas e golpes: duplo, triplo, cravada e espeto. Os golpes que você já
-              praticou vêm primeiro. O que você acerta de primeira volta amanhã, depois em 3 dias e em uma semana. O que você erra
-              volta logo.
+              São cartões de um lance só, com o que você já aprendeu. O que você acerta de primeira volta amanhã, depois em 3 dias
+              e em uma semana. O que você erra volta logo.
             </p>
             <p className="mt-2 font-semibold text-texto">
-              {paraHoje.length === 0
-                ? 'Tudo em dia por hoje. Você pode praticar mesmo assim.'
-                : `${paraHoje.length} ${paraHoje.length === 1 ? 'cartão espera' : 'cartões esperam'} por você${paraHoje.length > POR_SESSAO ? `, em rodadas de ${POR_SESSAO}` : ''}.`}
+              {paraHoje.length > 0
+                ? `${paraHoje.length === 1 ? 'Um cartão pronto' : `${Math.min(paraHoje.length, POR_SESSAO)} cartões prontos`} para ${fila ? 'mais uma rodada' : 'agora'}.`
+                : 'Nada para revisar agora. O que você aprende hoje volta amanhã.'}
             </p>
           </div>
-          <button type="button" className="botao botao-verde botao-grande" onClick={comecar}>
+          <button type="button" className={`botao botao-grande ${paraHoje.length ? 'botao-verde' : ''}`} onClick={comecar}>
             <Layers aria-hidden />
-            {fila ? 'Fazer mais uma rodada' : 'Revisar agora'}
+            {fila ? 'Fazer mais uma rodada' : paraHoje.length ? 'Revisar agora' : 'Praticar mesmo assim'}
           </button>
         </div>
       )}

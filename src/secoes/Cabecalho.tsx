@@ -2,14 +2,18 @@ import { Volume2, VolumeX } from 'lucide-react'
 import { Barra } from '../componentes/Mesa'
 import { Marca } from '../componentes/Passeio'
 import { ABAS, useAba } from '../estado/aba'
-import { resumo, useProgresso } from '../estado/progresso'
+import { proximaAtividade, resumo, useProgresso } from '../estado/progresso'
 import { alternarSom, useSom } from '../estado/som'
 import { MENU } from './abas'
 
 export function Cabecalho() {
-  const { feitas, total } = resumo(useProgresso())
+  const progresso = useProgresso()
+  const { feitas, total } = resumo(progresso)
+  const proxima = proximaAtividade(progresso)
   const som = useSom()
   const aba = useAba()
+  // Só aparece para quem saiu do caminho. No início e na própria tela da atividade, o botão já está lá.
+  const atalho = proxima && !['inicio', 'jogar', proxima.secao].includes(aba) ? proxima : null
   return (
     <header className="lateral">
       <a href="#inicio" className="marca">
@@ -29,9 +33,10 @@ export function Cabecalho() {
           ))}
         </ul>
       </nav>
-      {aba !== 'jogar' && (
-        <a href="#jogar" className="botao botao-verde convite">
-          Jogar agora
+      {atalho && (
+        <a href={`#${atalho.secao}`} className="botao atalho">
+          Próximo passo
+          <small>{atalho.nome}</small>
         </a>
       )}
       <div className="andamento">
@@ -49,16 +54,6 @@ export function Cabecalho() {
         {som ? <Volume2 aria-hidden /> : <VolumeX aria-hidden />}
         <span className="rotulo">{som ? 'Som ligado' : 'Som desligado'}</span>
       </button>
-      {aba !== 'jogar' && (
-        <a
-          href="#jogar"
-          className="botao botao-verde whitespace-nowrap max-[64rem]:px-3.5! max-[64rem]:text-[0.9375rem]! min-[64rem]:hidden"
-        >
-          <span>
-            Jogar <span className="max-[22rem]:sr-only">agora</span>
-          </span>
-        </a>
-      )}
     </header>
   )
 }

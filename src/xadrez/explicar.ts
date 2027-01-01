@@ -1,6 +1,6 @@
 /** Transforma lances em explicações: por que um lance é bom e por que outro não funcionou. */
 import type { Chess, Color, Move, PieceSymbol, Square } from 'chess.js'
-import { CASAS, PECAS, casaDoRei, comArtigo, comArtigoIndefinido, criarJogo, maiuscula, pontos } from './regras'
+import { CASAS, PECAS, casaDoRei, comArtigo, comArtigoIndefinido, comVezDe, criarJogo, maiuscula, pontos } from './regras'
 
 const MOVIMENTO: Record<PieceSymbol, string> = {
   k: 'O rei anda só uma casa por vez, para qualquer lado.',
@@ -120,6 +120,38 @@ export function avisoDePerda(l: Move): string | null {
     .sort((a, b) => valorReal(a.piece) - valorReal(b.piece))[0]
   if (!quem) return null
   return `Em ${l.to}, ${seu(l.promotion ?? l.piece)} pode ser ${PECAS[l.promotion ?? l.piece].feminino ? 'capturada' : 'capturado'} por ${comArtigoIndefinido(quem.piece)}.`
+}
+
+/**
+ * Ajuda do nível fácil logo depois do lance do computador: dá para capturar de volta, a peça perdida pode
+ * ter sido um descuido, ou há uma peça em perigo agora. null quando não há nada a dizer.
+ */
+export function avisoDoProfessor(jogo: Chess, resposta: Move, meu?: Move): { texto: string; casa?: Square } | null {
+  if (jogo.isCheck() || jogo.isGameOver()) return null
+  const eu = jogo.turn()
+  if (resposta.captured && valorReal(resposta.captured) >= 3) {
+    const casa = resposta.to
+    const tomada = valorReal(resposta.promotion ?? resposta.piece)
+    const devolve = jogo
+      .moves({ verbose: true })
+      .some((l) => l.to === casa && l.captured && (tomada >= valorReal(l.piece) || !emPerigo(criarJogo(l.after), casa)))
+    if (devolve) return { texto: `Você pode capturar de volta em ${casa}.`, casa }
+    const troca = meu?.captured && valorReal(meu.captured) >= valorReal(resposta.captured)
+    return troca ? null : { texto: 'Se foi sem querer, toque em “Desfazer lance” e tente outro.' }
+  }
+  // Só vale o aviso se o adversário puder mesmo capturar: uma peça cravada, por exemplo, não ameaça nada.
+  const ameacadas = new Set(
+    criarJogo(comVezDe(jogo.fen(), oposta(eu)))
+      .moves({ verbose: true })
+      .filter((l) => l.captured)
+      .map((l) => l.to),
+  )
+  const casa = CASAS.filter((c) => ameacadas.has(c) && jogo.get(c)!.color === eu && valorReal(jogo.get(c)!.type) >= 3)
+    .filter((c) => emPerigo(jogo, c))
+    .sort((a, b) => valorReal(jogo.get(b)!.type) - valorReal(jogo.get(a)!.type))[0]
+  if (!casa) return null
+  const { type } = jogo.get(casa)!
+  return { texto: `Cuidado: ${seu(type)} em ${casa} pode ser ${PECAS[type].feminino ? 'capturada' : 'capturado'}.`, casa }
 }
 
 /** O que deu errado em um lance da partida e o que teria sido melhor. */

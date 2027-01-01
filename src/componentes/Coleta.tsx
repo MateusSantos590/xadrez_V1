@@ -18,11 +18,14 @@ export function Coleta({
   licao,
   topo,
   acoes,
+  extra,
   onConcluir,
 }: {
   licao: LicaoPeca
   topo: ReactNode
   acoes: ReactNode
+  /** Valor e conselho da peça: aparecem depois que a pessoa já a moveu. */
+  extra?: ReactNode
   onConcluir: () => void
 }) {
   const [fen, setFen] = useState(licao.fen)
@@ -42,7 +45,7 @@ export function Coleta({
       .some((l) => l.captured)
 
   const ela = PECAS[licao.peca].feminino
-  let fala = `Toque ${ela ? 'na' : 'no'} ${licao.nome.toLowerCase()} para acender as casas que ${ela ? 'ela' : 'ele'} alcança.`
+  let fala = `Toque ${ela ? 'na' : 'no'} ${licao.nome.toLowerCase()}. As casas (os quadrados) que ${ela ? 'ela' : 'ele'} alcança vão acender.`
   if (pronto) fala = licao.conclusao
   else if (aviso) fala = aviso
   else if (travado) fala = 'O peão passou direto e não volta. Recomece e procure a captura na diagonal.'
@@ -54,7 +57,7 @@ export function Coleta({
       topo={
         <>
           {topo}
-          <p className="mt-4 text-lg font-semibold">{licao.tarefa}</p>
+          <p className="mt-2 text-lg font-semibold text-texto">{licao.tarefa}</p>
         </>
       }
       tabuleiro={
@@ -87,25 +90,27 @@ export function Coleta({
       base={
         <>
           <Balao tom={pronto ? 'certo' : aviso || travado ? 'dica' : 'neutro'}>{fala}</Balao>
+          {extra}
         </>
       }
       acoes={
         <>
-          <button
-            type="button"
-            className="botao"
-            disabled={fen === licao.fen}
-            onClick={() => {
-              setFen(licao.fen)
-              setUltimo(null)
-              setSelecionada(null)
-              setAviso(null)
-            }}
-          >
-            <RotateCcw aria-hidden />
-            Recomeçar
-          </button>
           {acoes}
+          {fen !== licao.fen && (
+            <button
+              type="button"
+              className={`botao ${travado ? '' : 'botao-liso'}`}
+              onClick={() => {
+                setFen(licao.fen)
+                setUltimo(null)
+                setSelecionada(null)
+                setAviso(null)
+              }}
+            >
+              <RotateCcw aria-hidden />
+              {pronto ? 'Fazer de novo' : 'Recomeçar'}
+            </button>
+          )}
         </>
       }
     />

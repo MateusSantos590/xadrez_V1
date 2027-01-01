@@ -16,8 +16,10 @@ type Props = {
   topo: ReactNode
   /** O que o professor diz antes do primeiro lance. */
   fala?: string
-  /** Botões extras, à direita de Dica e Reiniciar. */
+  /** O botão de seguir em frente, ou o de pular enquanto não há o que seguir. */
   acoes?: ReactNode
+  /** Regras e conselhos que podem esperar: aparecem embaixo da fala do professor. */
+  extra?: ReactNode
   /** `limpo` é falso se o aluno errou ou pediu dica no caminho. */
   onResolvido?: (limpo: boolean) => void
 }
@@ -39,7 +41,7 @@ const executar = (fen: string, lance: string) => {
  * aumenta a ajuda aos poucos: a peça, depois a casa, depois a solução.
  * Use com key={desafio.id} para recomeçar ao trocar de desafio.
  */
-export function Desafio({ desafio, topo, fala = COMO_JOGAR, acoes, onResolvido }: Props) {
+export function Desafio({ desafio, topo, fala = COMO_JOGAR, acoes, extra, onResolvido }: Props) {
   const inicial = () => ({
     fen: desafio.fen,
     etapa: 0,
@@ -178,14 +180,15 @@ export function Desafio({ desafio, topo, fala = COMO_JOGAR, acoes, onResolvido }
       topo={
         <>
           {topo}
-          <p className="mt-3 flex items-center gap-2.5 font-titulo font-bold text-texto">
-            <span
-              className={`grid size-8 place-items-center rounded-md text-2xl ${aluno === 'w' ? 'bg-peca-preta' : 'bg-creme'}`}
-            >
-              <Peca tipo="k" cor={aluno} />
-            </span>
-            Você joga com as {aluno === 'w' ? 'brancas' : 'pretas'}
-          </p>
+          {/* Jogar de brancas é o normal por aqui. Só a exceção precisa de aviso. */}
+          {aluno === 'b' && (
+            <p className="mt-3 flex items-center gap-2.5 font-titulo font-bold text-texto">
+              <span className="grid size-8 place-items-center rounded-md bg-creme text-2xl">
+                <Peca tipo="k" cor="b" />
+              </span>
+              Você joga com as pretas
+            </p>
+          )}
           <p className="mt-3 text-lg font-medium">
             <Texto>{enunciado}</Texto>
           </p>
@@ -205,36 +208,51 @@ export function Desafio({ desafio, topo, fala = COMO_JOGAR, acoes, onResolvido }
         />
       }
       base={
-        <Balao tom={e.fala?.tom}>
-          {e.fala ? <Texto>{e.fala.texto}</Texto> : e.fase === 'preparo' ? 'Toque no botão abaixo quando estiver pronto.' : fala}
-        </Balao>
+        <>
+          <Balao tom={e.fala?.tom}>
+            {e.fala ? (
+              <Texto>{e.fala.texto}</Texto>
+            ) : e.fase === 'preparo' ? (
+              'Toque no botão abaixo quando estiver pronto.'
+            ) : (
+              fala
+            )}
+          </Balao>
+          {extra}
+        </>
       }
       acoes={
         <>
-          {e.fase === 'preparo' ? (
+          {e.fase === 'preparo' && (
             <button type="button" className="botao botao-verde" onClick={verPreparo}>
               {desafio.preparo!.botao}
             </button>
-          ) : (
-            <>
-              {e.fase !== 'certo' && e.fase !== 'solucao' && (
-                <button type="button" className="botao" onClick={pedirAjuda} disabled={!jogando}>
-                  <Lightbulb aria-hidden />
-                  {['Ver dica', 'Ver outra dica', 'Ver solução'][e.ajuda] ?? 'Ver solução'}
-                  <span className="niveis" aria-hidden="true">
-                    {[1, 2, 3].map((n) => (
-                      <span key={n} data-usada={e.ajuda >= n || undefined} />
-                    ))}
-                  </span>
-                </button>
-              )}
-              <button type="button" className={`botao ${e.fase === 'solucao' ? 'botao-verde' : ''}`} onClick={reiniciar}>
-                <RotateCcw aria-hidden />
-                {e.fase === 'solucao' ? 'Agora eu faço' : 'Reiniciar'}
-              </button>
-            </>
+          )}
+          {(jogando || e.fase === 'espera') && (
+            <button type="button" className="botao" onClick={pedirAjuda} disabled={!jogando}>
+              <Lightbulb aria-hidden />
+              {['Ver dica', 'Ver outra dica', 'Ver solução'][e.ajuda] ?? 'Ver solução'}
+              <span className="niveis" aria-hidden="true">
+                {[1, 2, 3].map((n) => (
+                  <span key={n} data-usada={e.ajuda >= n || undefined} />
+                ))}
+              </span>
+            </button>
+          )}
+          {e.fase === 'solucao' && (
+            <button type="button" className="botao botao-verde" onClick={reiniciar}>
+              <RotateCcw aria-hidden />
+              Agora eu faço
+            </button>
           )}
           {acoes}
+          {/* Recomeçar só existe quando há o que recomeçar. */}
+          {(e.fase === 'certo' || (e.etapa > 0 && e.fase !== 'solucao')) && (
+            <button type="button" className="botao botao-liso" onClick={reiniciar}>
+              <RotateCcw aria-hidden />
+              {e.fase === 'certo' ? 'Fazer de novo' : 'Recomeçar'}
+            </button>
+          )}
         </>
       }
     />

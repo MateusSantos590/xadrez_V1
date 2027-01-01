@@ -6,11 +6,15 @@ import { criarJogo } from '../xadrez/regras'
 import { ABERTURAS } from './licoes'
 import type { Desafio } from './tipos'
 
-/** `tema` é o id do tema dos exercícios: quem já o praticou recebe o cartão primeiro. */
-export type Cartao = Desafio & { tema?: string }
+/**
+ * O cartão só entra na revisão depois que a pessoa aprendeu o assunto: `tema` é o id do tema dos exercícios
+ * em que o golpe foi praticado; `depoisDe`, o id da peça ou da lição.
+ */
+export type Cartao = Desafio & { tema?: string; depoisDe?: string }
 
-const peca = (id: string, nome: string, fen: string, lance: string, acerto: string, erroGeral: string): Desafio => ({
+const peca = (id: string, nome: string, fen: string, lance: string, acerto: string, erroGeral: string): Cartao => ({
   id: `rev-${id}`,
+  depoisDe: id,
   fen,
   instrucao: `Capture a peça preta que ${nome} alcança.`,
   objetivo: 'lance',
@@ -28,7 +32,7 @@ const abertura = (
   ate: number,
   pista: string,
   acerto: string,
-): Desafio => {
+): Cartao => {
   const jogo = criarJogo()
   lances.slice(0, ate).forEach((l) => jogo.move(l))
   const fen = jogo.fen()
@@ -36,6 +40,7 @@ const abertura = (
   const { from, to } = jogo.move(lances[ate])
   return {
     id: `rev-${id}`,
+    depoisDe: 'aberturas',
     fen,
     instrucao: `${nome}: qual é o próximo lance das ${cor}? ${pista}`,
     objetivo: 'lance',

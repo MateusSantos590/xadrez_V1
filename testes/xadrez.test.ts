@@ -1,8 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PASSEIO } from '../src/dados/passeio'
 import { validarPartida } from '../src/estado/partida'
-import { interpretar, proximaAtividade, proximaRevisao, resumo } from '../src/estado/progresso'
-import { explicarMomento, porQueEBom, porQueEIlegal, porQueNaoEMate } from '../src/xadrez/explicar'
+import {
+  agendar,
+  interpretar,
+  paraPraticar,
+  paraRevisar,
+  proximaAtividade,
+  proximaRevisao,
+  resumo,
+  ultimosDias,
+} from '../src/estado/progresso'
+import { avisoDoProfessor, explicarMomento, porQueEBom, porQueEIlegal, porQueNaoEMate } from '../src/xadrez/explicar'
 import { escolherLance, melhorLance, vantagem } from '../src/xadrez/motor'
 import { atender } from '../src/xadrez/pedidos'
 import { FEN_INICIAL, criarJogo, descreverLance, placar, sanPt, verificarFim } from '../src/xadrez/regras'
@@ -158,6 +167,39 @@ describe('explicações', () => {
   })
 })
 
+describe('avisos do professor no nível fácil', () => {
+  /** Joga os lances em notação inglesa e devolve o aviso depois do último. */
+  const avisar = (...lances: string[]) => {
+    const j = criarJogo()
+    for (const l of lances) j.move(l)
+    const h = j.history({ verbose: true })
+    return avisoDoProfessor(j, h.at(-1)!, h.at(-2))
+  }
+  it('fica quieto quando nada corre perigo', () => {
+    expect(avisar('e4', 'e5')).toBeNull()
+    expect(avisar('e4', 'e5', 'Nf3', 'Nc6')).toBeNull()
+  })
+  it('mostra a peça que pode ser capturada', () => {
+    expect(avisar('e4', 'e5', 'Bc4', 'd5')).toEqual({ texto: 'Cuidado: seu bispo em c4 pode ser capturado.', casa: 'c4' })
+    expect(avisar('e4', 'e5', 'Qh5', 'Nf6')).toEqual({ texto: 'Cuidado: sua dama em h5 pode ser capturada.', casa: 'h5' })
+  })
+  it('lembra de capturar de volta ou de desfazer', () => {
+    expect(avisar('e4', 'e5', 'Nf3', 'd6', 'Nc3', 'Bg4', 'h3', 'Bxf3')).toEqual({
+      texto: 'Você pode capturar de volta em f3.',
+      casa: 'f3',
+    })
+    expect(avisar('e4', 'e5', 'Qh5', 'Nf6', 'a3', 'Nxh5')?.texto).toContain('Desfazer lance')
+  })
+  it('não assusta com peça cravada nem em xeque', () => {
+    // O cavalo de c6 está cravado pelo bispo: não pode capturar a dama em d4.
+    const j = criarJogo('4k3/8/2n5/1B6/3Q4/8/7p/4K3 b - - 0 1')
+    const l = j.move('h1=Q+')
+    expect(avisoDoProfessor(j, l)).toBeNull()
+    const k = criarJogo('4k3/7p/2n5/1B6/3Q4/8/8/4K3 b - - 0 1')
+    expect(avisoDoProfessor(k, k.move('h6'))).toBeNull()
+  })
+})
+
 describe('progresso', () => {
   it('aguenta dados estragados', () => {
     const lixos = [
@@ -167,8 +209,12 @@ describe('progresso', () => {
       [],
       { pecas: 3, revisao: { 'rev-torre': null } },
       { revisao: { 'rev-torre': { caixa: 99, proxima: 1 } } },
+      { dias: ['ontem', 3, null], jogos: ['outra'], parada: 'mate' },
+      { parada: { licao: 'mate', tela: 99 } },
+      { parada: { licao: 'inventada', tela: 1 } },
     ]
-    for (const lixo of lixos) expect(interpretar(lixo)).toEqual({ pecas: [], licoes: [], exercicios: [], revisao: {} })
+    const vazio = { pecas: [], licoes: [], exercicios: [], jogos: [], revisao: {}, dias: [], parada: null }
+    for (const lixo of lixos) expect(interpretar(lixo)).toEqual(vazio)
   })
   it('conta só atividades que existem', () => {
     const p = interpretar({ pecas: ['rei', 'rei', 'inventada'], exercicios: ['mate-escada'] })
@@ -187,5 +233,40 @@ describe('progresso', () => {
     const dois = proximaRevisao(um, true, um.proxima)
     expect([um.proxima, dois.proxima - um.proxima]).toEqual([dia, 3 * dia])
     expect(proximaRevisao(dois, false, 5)).toEqual({ caixa: 0, proxima: 5 })
+  })
+  it('sugere peças, lições, uma partida e só então os lances especiais e os exercícios', () => {
+    let p = interpretar({})
+    const ordem: string[] = []
+    for (let a = proximaAtividade(p); a; a = proximaAtividade(p)) {
+      if (ordem.at(-1) !== a.secao) ordem.push(a.secao)
+      const tipo = a.secao === 'jogar' ? 'jogos' : a.secao
+      p = { ...p, [tipo]: [...p[tipo], a.id] }
+    }
+    expect(ordem).toEqual(['pecas', 'licoes', 'jogar', 'pecas', 'exercicios'])
+    expect(resumo(p).feitas).toBe(resumo(p).total)
+  })
+  it('só cobra na revisão o que a pessoa já aprendeu, e a partir do dia seguinte', () => {
+    const dia = 86_400_000
+    const antes = interpretar({})
+    expect(paraRevisar(antes, dia)).toEqual([])
+    const depois = agendar(interpretar({ pecas: ['torre'], exercicios: ['duplo-descoberto'] }), antes, 0)
+    expect(paraRevisar(depois, dia - 1)).toEqual([])
+    const ids = paraRevisar(depois, dia).map((c) => c.id)
+    expect(ids).toContain('rev-torre')
+    expect(ids.every((id) => id === 'rev-torre' || id.startsWith('rev-duplo'))).toBe(true)
+    expect(
+      paraPraticar(depois)
+        .slice(0, ids.length)
+        .map((c) => c.id)
+        .sort(),
+    ).toEqual([...ids].sort())
+    // Progresso salvo antes de existir o agendamento: o que já foi aprendido está pronto.
+    expect(paraRevisar(interpretar({ pecas: ['torre'] }), 1).map((c) => c.id)).toEqual(['rev-torre'])
+  })
+  it('marca os dias no relógio da pessoa', () => {
+    const agora = new Date(2027, 0, 2, 0, 30).getTime()
+    const dias = ultimosDias(interpretar({ dias: ['2026-12-31', '2027-01-02'] }), agora)
+    expect(dias.map((d) => d.praticou)).toEqual([false, false, false, false, true, false, true])
+    expect(dias[6].nome).toBe('sábado')
   })
 })

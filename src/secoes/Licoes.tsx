@@ -4,22 +4,25 @@ import { Desafio } from '../componentes/Desafio'
 import { Festa } from '../componentes/Festa'
 import { Cabeca, voltarAoTitulo } from '../componentes/Mesa'
 import { PassoCasa, PassoSequencia } from '../componentes/Passos'
+import { ProximoPasso } from '../componentes/ProximoPasso'
 import { Texto } from '../componentes/Texto'
 import { LICOES } from '../dados/licoes'
 import { useAoAbrir } from '../estado/aba'
-import { concluir, useProgresso } from '../estado/progresso'
+import { concluir, lembrarTela, useProgresso } from '../estado/progresso'
 import { tocar } from '../estado/som'
 import { MENU } from './abas'
 
 export function Licoes() {
-  const { licoes: feitas } = useProgresso()
+  const { licoes: feitas, parada } = useProgresso()
   const total = LICOES.filter((l) => feitas.includes(l.id)).length
   const [i, setI] = useState(() => {
-    const p = LICOES.findIndex((l) => !feitas.includes(l.id))
+    // Quem fechou o site no meio de uma lição volta para ela.
+    const p = LICOES.findIndex((l) => (parada ? l.id === parada.licao : !feitas.includes(l.id)))
     return p < 0 ? 0 : p
   })
-  const [tela, setTela] = useState(0)
-  const [prontas, setProntas] = useState<Set<string>>(() => new Set())
+  const [tela, setTela] = useState(parada?.tela ?? 0)
+  // As telas antes daquela em que a pessoa parou continuam liberadas.
+  const [prontas, setProntas] = useState(() => new Set<string>(Array.from({ length: tela }, (_, n) => `${LICOES[i].id}-${n}`)))
   const [terminou, setTerminou] = useState(false)
   const titulo = useRef<HTMLHeadingElement>(null)
 
@@ -43,6 +46,9 @@ export function Licoes() {
     setI(novaLicao)
     setTela(novaTela)
     setTerminou(false)
+    // Espiar outra lição não apaga o ponto em que a pessoa parou.
+    const { id } = LICOES[novaLicao]
+    if (!feitas.includes(id) && (novaTela || parada?.licao === id)) lembrarTela(id, novaTela)
     requestAnimationFrame(() => voltarAoTitulo(titulo.current))
   }
   const avancar = () => {
@@ -75,15 +81,18 @@ export function Licoes() {
   )
   const acoes = (
     <>
-      {tela > 0 && (
-        <button type="button" className="botao" onClick={() => ir(i, tela - 1)}>
-          Voltar
+      {/* Aparece quando a tarefa está feita. Antes disso, o que há para fazer está no tabuleiro. */}
+      {liberado && (
+        <button type="button" className={`botao ${prontas.has(chave) ? 'botao-verde' : ''}`} onClick={avancar}>
+          {ultima ? 'Concluir lição' : 'Continuar'}
+          {!ultima && <ArrowRight aria-hidden />}
         </button>
       )}
-      <button type="button" className={`botao ${liberado ? 'botao-verde' : ''}`} disabled={!liberado} onClick={avancar}>
-        {ultima ? 'Concluir lição' : 'Continuar'}
-        {!ultima && <ArrowRight aria-hidden />}
-      </button>
+      {tela > 0 && (
+        <button type="button" className="botao botao-liso" onClick={() => ir(i, tela - 1)}>
+          Tela anterior
+        </button>
+      )}
     </>
   )
   const comum = { topo, acoes }
@@ -94,7 +103,7 @@ export function Licoes() {
       <Cabeca
         id="t-licoes"
         icone={MENU.licoes.icone}
-        titulo="Lições passo a passo"
+        titulo="Lições"
         placar={{ feitas: total, total: LICOES.length, texto: 'lições concluídas', rotulo: 'Progresso nas lições' }}
       />
 
@@ -129,6 +138,7 @@ export function Licoes() {
                 ? `A próxima é “${LICOES[i + 1].titulo}”: ${LICOES[i + 1].resumo.toLowerCase()}.`
                 : 'A trilha acabou. Use o que aprendeu em uma partida inteira.'}
             </p>
+            <p className="mt-2 max-w-[48ch]">Se quiser parar por hoje, pode. O site lembra onde você está.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               {i < LICOES.length - 1 ? (
                 <button type="button" className="botao botao-verde" onClick={() => ir(i + 1, 0)}>
@@ -136,13 +146,8 @@ export function Licoes() {
                   <ArrowRight aria-hidden />
                 </button>
               ) : (
-                <a href="#jogar" className="botao botao-verde">
-                  Jogar uma partida
-                </a>
+                <ProximoPasso />
               )}
-              <a href="#exercicios" className="botao">
-                Treinar com exercícios
-              </a>
             </div>
           </div>
         ) : passo.tipo === 'casa' ? (

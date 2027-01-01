@@ -1,10 +1,14 @@
 /** Qual aba está aberta. Mora no endereço (#jogar), então voltar, avançar e favoritos funcionam. */
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 
-export const ABAS = ['inicio', 'jogar', 'pecas', 'licoes', 'exercicios', 'dicas'] as const
+/** Na ordem de quem está aprendendo: primeiro as peças, depois as regras, o treino e a partida. */
+export const ABAS = ['inicio', 'pecas', 'licoes', 'exercicios', 'jogar', 'dicas'] as const
 export type Aba = (typeof ABAS)[number]
 
-const ler = () => ABAS.find((a) => a === window.location.hash.slice(1)) ?? 'inicio'
+/** Endereço que abre os exercícios já na revisão. */
+export const REVISAO = '#revisao'
+const ler = () =>
+  window.location.hash === REVISAO ? 'exercicios' : (ABAS.find((a) => a === window.location.hash.slice(1)) ?? 'inicio')
 
 export const useAba = () =>
   useSyncExternalStore((f) => {

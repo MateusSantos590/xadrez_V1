@@ -1,9 +1,9 @@
 /** Progresso do aluno, guardado só neste navegador (localStorage). */
 import { useSyncExternalStore } from 'react'
-import { EXERCICIOS } from '../dados/exercicios'
+import { EXERCICIOS, TEMAS } from '../dados/exercicios'
 import { LICOES } from '../dados/licoes'
 import { ESPECIAIS, PECAS_LICOES } from '../dados/pecas'
-import { REVISAO } from '../dados/revisao'
+import { REVISAO, type Cartao } from '../dados/revisao'
 import { gravarJson, lerJson } from './guardar'
 
 export type Revisao = { caixa: number; proxima: number }
@@ -11,21 +11,39 @@ export type Progresso = {
   pecas: string[]
   licoes: string[]
   exercicios: string[]
+  jogos: string[]
   revisao: Record<string, Revisao>
+  /** Dias em que houve alguma atividade, no formato 2027-01-31. */
+  dias: string[]
+  /** Tela em que a pessoa parou no meio de uma lição. */
+  parada: { licao: string; tela: number } | null
 }
+/** O que se conclui: também é o nome do campo em que fica guardado. */
+type Tipo = 'pecas' | 'licoes' | 'exercicios' | 'jogos'
 
 export const CHAVE = 'xadrez-facil:v1'
-const VAZIO: Progresso = { pecas: [], licoes: [], exercicios: [], revisao: {} }
+const VAZIO: Progresso = { pecas: [], licoes: [], exercicios: [], jogos: [], revisao: {}, dias: [], parada: null }
 
 const DIA = 86_400_000
+const DIAS_GUARDADOS = 60
 /** Quanto tempo cada caixa espera até o cartão voltar: amanhã, 3 dias, 1 semana, 1 mês. */
 const ESPERA = [0, DIA, 3 * DIA, 7 * DIA, 30 * DIA]
 
-const ATIVIDADES = [
-  ['pecas', [...PECAS_LICOES, ...ESPECIAIS].map((l) => ({ id: l.id, nome: l.nome }))],
-  ['licoes', LICOES.map((l) => ({ id: l.id, nome: l.titulo }))],
-  ['exercicios', EXERCICIOS.map((e) => ({ id: e.id, nome: e.titulo }))],
-] as const
+const nomear = (lista: { id: string; nome?: string; titulo?: string }[]) =>
+  lista.map((x) => ({ id: x.id, nome: x.nome ?? x.titulo! }))
+
+/**
+ * O caminho de quem começa do zero, na ordem em que o site sugere. A primeira partida vem logo depois das
+ * lições: é para jogar que a pessoa está aqui. Os lances especiais, que aparecem menos, ficam para depois dela.
+ */
+const CAMINHO: { tipo: Tipo; secao: 'pecas' | 'licoes' | 'exercicios' | 'jogar'; itens: { id: string; nome: string }[] }[] = [
+  { tipo: 'pecas', secao: 'pecas', itens: nomear(PECAS_LICOES) },
+  { tipo: 'licoes', secao: 'licoes', itens: nomear(LICOES) },
+  { tipo: 'jogos', secao: 'jogar', itens: [{ id: 'primeira-partida', nome: 'Sua primeira partida' }] },
+  { tipo: 'pecas', secao: 'pecas', itens: nomear(ESPECIAIS) },
+  { tipo: 'exercicios', secao: 'exercicios', itens: nomear(EXERCICIOS) },
+]
+const itensDe = (tipo: Tipo) => CAMINHO.filter((e) => e.tipo === tipo).flatMap((e) => e.itens)
 
 /**
  * Aceita qualquer coisa que esteja salva e devolve só o que o site conhece. Percorre as próprias
@@ -34,10 +52,21 @@ const ATIVIDADES = [
 export function interpretar(dados: unknown): Progresso {
   const d = (dados && typeof dados === 'object' ? dados : {}) as Record<string, unknown>
   const p: Progresso = { ...VAZIO, revisao: {} }
-  for (const [tipo, itens] of ATIVIDADES) {
+  for (const tipo of ['pecas', 'licoes', 'exercicios', 'jogos'] as const) {
     const salvos = d[tipo]
-    if (Array.isArray(salvos)) p[tipo] = itens.map((i) => i.id).filter((id) => salvos.includes(id))
+    if (Array.isArray(salvos))
+      p[tipo] = itensDe(tipo)
+        .map((i) => i.id)
+        .filter((id) => salvos.includes(id))
   }
+  if (Array.isArray(d.dias))
+    p.dias = [...new Set(d.dias.filter((x): x is string => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x)))]
+      .sort()
+      .slice(-DIAS_GUARDADOS)
+  const { licao, tela } = (d.parada && typeof d.parada === 'object' ? d.parada : {}) as Record<string, unknown>
+  const passos = LICOES.find((l) => l.id === licao)?.passos.length ?? 0
+  if (Number.isInteger(tela) && (tela as number) > 0 && (tela as number) < passos)
+    p.parada = { licao: licao as string, tela: tela as number }
   const cartoes = (d.revisao && typeof d.revisao === 'object' ? d.revisao : {}) as Record<string, Partial<Revisao> | null>
   for (const { id } of REVISAO) {
     const { caixa, proxima } = (Object.hasOwn(cartoes, id) && cartoes[id]) || {}
@@ -74,8 +103,44 @@ export const useProgresso = () =>
     () => atual,
   )
 
-export function concluir(tipo: 'pecas' | 'licoes' | 'exercicios', id: string) {
-  if (!atual[tipo].includes(id)) salvar({ ...atual, [tipo]: [...atual[tipo], id] })
+/** Data no relógio da pessoa: à meia-noite dela, o dia vira. */
+const diaDe = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+/** Salva algo que a pessoa fez. Refazer uma atividade também conta como dia praticado. */
+function registrar(parte: Partial<Progresso>, agora = Date.now()) {
+  const dias = [...new Set([...atual.dias, diaDe(new Date(agora))])].sort().slice(-DIAS_GUARDADOS)
+  salvar(agendar({ ...atual, ...parte, dias }, atual, agora))
+}
+
+/**
+ * O que a pessoa acabou de aprender volta na revisão no dia seguinte. Perguntar na mesma hora só testa o que
+ * ainda está na tela; depois de uma noite, ela precisa buscar na memória.
+ */
+export function agendar(novo: Progresso, antes: Progresso, agora: number): Progresso {
+  const chegaram = REVISAO.filter((c) => conhece(novo, c) && !conhece(antes, c)).map((c) => [
+    c.id,
+    { caixa: 0, proxima: agora + DIA },
+  ])
+  return chegaram.length ? { ...novo, revisao: { ...Object.fromEntries(chegaram), ...novo.revisao } } : novo
+}
+
+export function concluir(tipo: Tipo, id: string) {
+  registrar({
+    [tipo]: atual[tipo].includes(id) ? atual[tipo] : [...atual[tipo], id],
+    ...(tipo === 'licoes' && atual.parada?.licao === id && { parada: null }),
+  })
+}
+
+export const lembrarTela = (licao: string, tela: number) => salvar({ ...atual, parada: tela ? { licao, tela } : null })
+
+/** Os últimos sete dias, do mais antigo até hoje. */
+export function ultimosDias(p: Progresso, agora = Date.now()) {
+  return [6, 5, 4, 3, 2, 1, 0].map((n) => {
+    const d = new Date(agora)
+    d.setDate(d.getDate() - n)
+    return { dia: diaDe(d), nome: d.toLocaleDateString('pt-BR', { weekday: 'long' }), praticou: p.dias.includes(diaDe(d)) }
+  })
 }
 
 export const apagarProgresso = () => salvar(VAZIO)
@@ -87,12 +152,32 @@ export function proximaRevisao(anterior: Revisao | undefined, acertou: boolean, 
 }
 
 export function registrarRevisao(id: string, acertou: boolean, agora = Date.now()) {
-  salvar({ ...atual, revisao: { ...atual.revisao, [id]: proximaRevisao(atual.revisao[id], acertou, agora) } })
+  registrar({ revisao: { ...atual.revisao, [id]: proximaRevisao(atual.revisao[id], acertou, agora) } }, agora)
+}
+
+/** A pessoa já viu este cartão, ou já aprendeu o que ele cobra. */
+function conhece(p: Progresso, c: Cartao) {
+  if (p.revisao[c.id]) return true
+  if (c.tema) return !!TEMAS.find((t) => t.id === c.tema)?.exercicios.some((e) => p.exercicios.includes(e.id))
+  return p.pecas.includes(c.depoisDe!) || p.licoes.includes(c.depoisDe!)
+}
+
+/** Para quem quer praticar sem nada vencido: primeiro o que já conhece, do visto há mais tempo ao mais recente. */
+export const paraPraticar = (p: Progresso): Cartao[] =>
+  [...REVISAO].sort(
+    (a, b) => Number(conhece(p, b)) - Number(conhece(p, a)) || (p.revisao[a.id]?.proxima ?? 0) - (p.revisao[b.id]?.proxima ?? 0),
+  )
+
+/** Cartões que já podem voltar. Só entra o que a pessoa aprendeu: revisão não cobra assunto novo. */
+export function paraRevisar(p: Progresso, agora = Date.now()): Cartao[] {
+  return REVISAO.filter((c) => conhece(p, c) && (p.revisao[c.id]?.proxima ?? 0) <= agora).sort(
+    (a, b) => Number(!!b.tema) - Number(!!a.tema),
+  )
 }
 
 /** O mesmo, só de uma aba. */
-export function resumoDe(p: Progresso, tipo: 'pecas' | 'licoes' | 'exercicios') {
-  const itens = ATIVIDADES.find(([t]) => t === tipo)![1]
+export function resumoDe(p: Progresso, tipo: Tipo) {
+  const itens = itensDe(tipo)
   return { feitas: itens.filter((i) => p[tipo].includes(i.id)).length, total: itens.length }
 }
 
@@ -100,18 +185,18 @@ export function resumoDe(p: Progresso, tipo: 'pecas' | 'licoes' | 'exercicios') 
 export function resumo(p: Progresso) {
   let feitas = 0
   let total = 0
-  for (const [tipo, itens] of ATIVIDADES) {
+  for (const { tipo, itens } of CAMINHO) {
     total += itens.length
     feitas += itens.filter((i) => p[tipo].includes(i.id)).length
   }
   return { feitas, total, porcento: Math.round((100 * feitas) / total) }
 }
 
-/** Próxima atividade por fazer, na ordem do site; null quando tudo foi feito. */
+/** Próxima atividade por fazer, na ordem do caminho; null quando tudo foi feito. */
 export function proximaAtividade(p: Progresso) {
-  for (const [secao, itens] of ATIVIDADES) {
-    const item = itens.find((i) => !p[secao].includes(i.id))
-    if (item) return { secao, nome: item.nome }
+  for (const { tipo, secao, itens } of CAMINHO) {
+    const item = itens.find((i) => !p[tipo].includes(i.id))
+    if (item) return { secao, id: item.id, nome: item.nome }
   }
   return null
 }
