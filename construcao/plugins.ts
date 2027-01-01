@@ -84,8 +84,21 @@ async function desenharInicio(raiz: string) {
   }
 }
 
-/** Quem já tem algo salvo, ou abriu outra tela, não pode ver a primeira visita piscar antes da tela certa. */
-const JA_CONHECE = `try{if(location.hash.length>1||Object.keys(localStorage).some(function(k){return k.startsWith('xadrez-facil:')}))document.documentElement.dataset.espera=''}catch(e){}`
+/**
+ * Roda antes de qualquer desenho, em três partes:
+ * 1. Quem já tem algo salvo, ou abriu outra tela, não pode ver a primeira visita piscar antes da tela certa.
+ * 2. As marcas do aparelho, com as mesmas regras de src/estado/movimento.ts. Postas depois, elas fariam o navegador
+ *    recalcular o estilo da página inteira.
+ * 3. As peças são letras de uma fonte nossa. Pedida já aqui, ela fica pronta junto com o tabuleiro, e não um quadro depois.
+ */
+const ANTES_DE_TUDO = [
+  "(function(d,n){try{var c=Object.keys(localStorage).some(function(k){return k.startsWith('xadrez-facil:')});",
+  "if(location.hash.length>1)d.espera='';else if(c)d.espera='menu';",
+  "if(localStorage.getItem('xadrez-facil:animacoes')==='false')d.quieto=''}catch(e){}",
+  "if(n.deviceMemory<=4||n.hardwareConcurrency<=2||(n.connection||{}).saveData)d.leve=''",
+  '})(document.documentElement.dataset,navigator);',
+  `document.fonts.load("1em 'Pecas Xadrez Facil'",'\\ue000')`,
+].join('')
 
 /**
  * Deixa a página pronta para aparecer no primeiro pacote que chega: estilo dentro dela, primeira tela já
@@ -107,13 +120,13 @@ export const primeiraTela = (endereco?: string): Plugin => {
 
       const folha = Object.values(arquivos).find((a) => a.fileName.endsWith('.css'))
       if (folha?.type !== 'asset') throw new Error('folha de estilo não saiu no build')
-      const estilo = String(folha.source).replace(/url\((?!data:)(?:\.\/)?/g, 'url(./assets/')
+      // Fica de fora o que já está na página: fontes embutidas e tintas do próprio desenho (#).
+      const estilo = String(folha.source).replace(/url\((?!["']?(?:data:|#))(?:\.\/)?/g, 'url(./assets/')
       delete arquivos[folha.fileName]
       trocar(/\s*<link rel="stylesheet"[^>]*>/, '')
 
       const fontes = Object.keys(arquivos).filter((a) => a.endsWith('.woff2'))
       const cabeca = [
-        `<script>${JA_CONHECE}</script>`,
         ...fontes.map((f) => `<link rel="preload" href="./${f}" as="font" type="font/woff2" crossorigin />`),
         '<link rel="manifest" href="./site.webmanifest" />',
         '<link rel="apple-touch-icon" href="./icones/apple-180.png" />',
@@ -135,6 +148,7 @@ export const primeiraTela = (endereco?: string): Plugin => {
             ]
           : []),
         `<style>${estilo}</style>`,
+        `<script>${ANTES_DE_TUDO}</script>`,
       ]
       trocar(/\s*<meta name="claude:search"[^>]*>/, '')
       trocar('<title>Xadrez Fácil</title>', '<title>Xadrez Fácil: aprenda xadrez jogando, do zero</title>')
@@ -145,7 +159,7 @@ export const primeiraTela = (endereco?: string): Plugin => {
   }
 }
 
-/** Gera o sw.js, que guarda o site no aparelho: a segunda visita abre na hora, e sem internet também. */
+/** Gera o sw.js, que guarda o site no aparelho: a segunda visita abre sem esperar a rede, e sem internet também. */
 export const semInternet = (): Plugin => {
   let raiz = ''
   return {

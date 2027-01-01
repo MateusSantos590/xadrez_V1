@@ -537,6 +537,109 @@ async function primeiraTela() {
   await q.locator('#inicio .legenda', { hasText: /vez das pretas|ver aonde ela pode ir/ }).waitFor()
   conferir(true, 'o tabuleiro da primeira tela funciona assim que o código chega')
   await q.context().close()
+
+  // Em rede lenta, os botões aparecem antes do código. Quem toca cedo tem de chegar à lição.
+  const r = await abrir({ silencioso: true })
+  let soltar
+  const segurar = new Promise((ok) => (soltar = ok))
+  await r.route('**/*.js', (x) => segurar.then(() => x.continue()))
+  await r.goto('about:blank')
+  await r.goto(URL_SITE, { waitUntil: 'commit' })
+  await r.getByRole('link', { name: 'Nunca joguei' }).click()
+  soltar()
+  await r.locator('.foco .tabuleiro').waitFor()
+  conferir(
+    (await r.locator('h1').count()) === 1 && (await r.getByRole('heading', { level: 1, name: 'Rei' }).isVisible()),
+    'quem toca em "Nunca joguei" antes de o código chegar cai direto na lição do rei',
+  )
+  await r.context().close()
+}
+
+/** As outras abas ficam montadas e escondidas. Ninguém pode perceber, a não ser pela velocidade. */
+async function telasGuardadas() {
+  const dia = 86_400_000
+  const amanha = { caixa: 0, proxima: Date.now() + dia / 2 }
+  const p = await abrir({
+    aba: 'dicas',
+    viewport: { width: 390, height: 844 },
+    salvo: { 'xadrez-facil:v1': { pecas: ['rei'], revisao: { 'rev-rei': amanha, 'rev-dama': amanha } } },
+  })
+  // De tempos em tempos, e não a cada quadro: pedir quadros sem parar deixa o navegador sem descanso, e é nele que o site monta.
+  const prontas = (p, quantas) =>
+    p.waitForFunction((n) => document.querySelectorAll('.tela').length === n, quantas, { polling: 100 })
+  await prontas(p, ABAS.length)
+  const escondidas = await p.evaluate(() => {
+    const outras = [...document.querySelectorAll('.tela[hidden]')]
+    const links = outras.flatMap((t) => [...t.querySelectorAll('a, button')])
+    return {
+      quantas: outras.length,
+      links: links.length,
+      visiveis: links.filter((e) => e.checkVisibility() || (e.focus(), document.activeElement === e)).length,
+      altura: Math.max(...outras.map((t) => t.getBoundingClientRect().height)),
+    }
+  })
+  conferir(
+    escondidas.quantas === 5 && escondidas.links > 50 && !escondidas.visiveis && !escondidas.altura,
+    `as outras 5 abas ficam prontas, sem aparecer, receber foco nem ocupar espaço (${escondidas.links} botões e links)`,
+  )
+  conferir((await p.getByRole('heading', { level: 1 }).count()) === 1, 'o leitor de tela só encontra a aba aberta')
+
+  await p.evaluate(() => (document.querySelector('#pecas').marca = 'a mesma'))
+  await p.locator('.menu').getByRole('link', { name: 'Peças' }).click()
+  const toque = await p.evaluate(() => ({
+    mesma: document.querySelector('#pecas').marca === 'a mesma',
+    foco: document.activeElement?.id,
+    titulo: document.title,
+  }))
+  conferir(
+    toque.mesma && toque.foco === 't-pecas' && toque.titulo.startsWith('Peças'),
+    'o toque revela a tela guardada e leva o foco ao título dela',
+  )
+
+  // O progresso muda em outra janela: o que estava guardado não serve mais.
+  await p.locator('.menu').getByRole('link', { name: 'Início' }).click()
+  await prontas(p, ABAS.length)
+  const outra = await p.context().newPage()
+  await outra.goto(URL_SITE)
+  await outra.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('xadrez-facil:v1'))
+    localStorage.setItem('xadrez-facil:v1', JSON.stringify({ ...p, pecas: ['rei', 'dama'] }))
+  })
+  await outra.close()
+  await p.locator('#inicio .placar', { hasText: '2 de' }).waitFor()
+  await p.locator('.menu').getByRole('link', { name: 'Peças' }).click()
+  await p.locator('#pecas h1').waitFor()
+  conferir(await p.locator('#pecas').getByText('2 de 9 aprendidas').isVisible(), 'tela guardada não mostra progresso velho')
+
+  // O site ficou aberto de um dia para o outro.
+  await p.locator('.menu').getByRole('link', { name: 'Início' }).click()
+  await prontas(p, ABAS.length)
+  const revisar = p.locator('#inicio').getByRole('link', { name: /Revisar/ })
+  const antes = await revisar.count()
+  await p.evaluate((dia) => {
+    const esconder = (sim) => {
+      Object.defineProperty(document, 'hidden', { value: sim, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    esconder(true)
+    const agora = Date.now
+    Date.now = () => agora() + dia
+    esconder(false)
+  }, dia)
+  await revisar.waitFor()
+  conferir(!antes, 'quem volta no dia seguinte, sem fechar o site, encontra a revisão do dia')
+  await p.context().close()
+
+  // Com uma partida parada, a tela dela não pode jogar escondida.
+  const q = await abrir({ salvo: { 'xadrez-facil:partida': { humano: 'w', nivel: 'peao', lances: ['e4'] } } })
+  await prontas(q, ABAS.length - 1)
+  await q.waitForTimeout(1500)
+  conferir(
+    !(await q.locator('#jogar').count()) &&
+      (await q.evaluate(() => JSON.parse(localStorage.getItem('xadrez-facil:partida')).lances.length)) === 1,
+    'com uma partida parada, a aba Jogar espera o toque e o computador não joga escondido',
+  )
+  await q.context().close()
 }
 
 /** Depois da primeira visita, tudo precisa funcionar no avião. Uma versão nova entra sem quebrar a antiga. */
@@ -574,25 +677,31 @@ async function semInternet() {
   nova('sw.js', 'PREFIXO + "', 'PREFIXO + "nova-')
   const { port } = new URL(p.url())
   await new Promise((ok) => s.listen(+port, '127.0.0.1', ok))
+  const versao = (x) => x.evaluate(() => document.documentElement.dataset.versao ?? 'antiga')
+  const q = await contexto.newPage()
+  await q.goto(enderecoDe(s))
+  await q.locator('#inicio h1').waitFor()
+  conferir((await versao(q)) === 'antiga', 'abrir o site usa a página guardada, sem esperar a internet')
+  await q.close()
   await p.reload()
   await area.locator('.balao', { hasText: 'Sua partida continua' }).waitFor()
-  conferir(
-    await p.evaluate(() => document.documentElement.dataset.versao === 'nova'),
-    'versão nova no ar: recarregar já mostra, e a partida continua',
-  )
+  conferir((await versao(p)) === 'nova', 'versão nova no ar: recarregar já mostra, e a partida continua')
   await p.evaluate(async () => {
     const r = await navigator.serviceWorker.getRegistration()
     await r.update()
   })
   await p.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting)
   await p.close()
-  const q = await contexto.newPage()
-  await q.goto(enderecoDe(s))
-  await q.waitForFunction(async () => {
+  const r = await contexto.newPage()
+  await r.goto(enderecoDe(s))
+  await r.waitForFunction(async () => {
     const gavetas = await caches.keys()
     return gavetas.length === 1 && gavetas[0].includes('nova-')
   })
-  conferir(true, 'com as abas fechadas, a versão nova assume e a antiga sai do aparelho')
+  // A troca acontece logo depois que a última aba fecha. Se esta abriu antes, a próxima já pega a nova.
+  await r.goto('about:blank')
+  await r.goto(enderecoDe(s))
+  conferir((await versao(r)) === 'nova', 'com as abas fechadas, a versão nova assume e a antiga sai do aparelho')
   await contexto.close()
   s.closeAllConnections()
   s.close()
@@ -1630,6 +1739,7 @@ try {
     cabeNoCelular,
     revisao,
     primeiraVisita,
+    telasGuardadas,
     avisoDePerigo,
     movimento,
     pecas,

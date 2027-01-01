@@ -9,8 +9,10 @@ const ARQUIVOS = ['__ARQUIVOS__']
 const PACIENCIA = 2500
 
 self.addEventListener('install', (e) => {
-  // "reload" ignora a cópia que o navegador guarda por 10 minutos: a gaveta nova precisa da página nova.
-  e.waitUntil(caches.open(GAVETA).then((g) => g.addAll(ARQUIVOS.map((a) => new Request(a, { cache: 'reload' })))))
+  // O navegador guarda tudo por 10 minutos. O que está em assets muda de nome quando muda, então a cópia serve e
+  // ninguém baixa duas vezes. O resto tem nome fixo: "reload" pula a cópia, e a gaveta nova recebe a página nova.
+  const pedir = (a) => new Request(a, { cache: a.startsWith('./assets/') ? 'default' : 'reload' })
+  e.waitUntil(caches.open(GAVETA).then((g) => g.addAll(ARQUIVOS.map(pedir))))
 })
 
 self.addEventListener('activate', (e) => {
@@ -23,9 +25,15 @@ self.addEventListener('activate', (e) => {
   )
 })
 
-/** A página vem da internet, para mostrar a versão nova. Se demorar ou falhar, vale a guardada. */
+/**
+ * Abrir o site usa a página guardada, sem esperar a rede: com sinal ruim, essa espera era a maior parte da abertura.
+ * O navegador confere a cada visita se há versão nova e a deixa baixada para a próxima.
+ * Recarregar é pedir a mais recente: aí a página vem da internet. Se demorar ou falhar, vale a guardada.
+ */
 async function abrirPagina(pedido) {
   const guardada = await (await caches.open(GAVETA)).match('./')
+  const recarregando = pedido.isReloadNavigation ?? pedido.cache !== 'default'
+  if (guardada && !recarregando) return guardada
   const daRede = fetch(pedido)
   if (!guardada) return daRede
   const espera = new Promise((ok) => setTimeout(ok, PACIENCIA, guardada))
