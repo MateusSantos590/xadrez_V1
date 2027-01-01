@@ -1,0 +1,80 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
+import { CartaoGlossario } from './componentes/Texto'
+import { emFoco, irAoTitulo, useLugar, type Aba } from './estado/aba'
+import { MENU } from './secoes/abas'
+import { Cabecalho } from './secoes/Cabecalho'
+import { Dicas } from './secoes/Dicas'
+import { Exercicios } from './secoes/Exercicios'
+import { Inicio } from './secoes/Inicio'
+import { Jogar } from './secoes/Jogar'
+import { Licoes } from './secoes/Licoes'
+import { Pecas } from './secoes/Pecas'
+import { Rodape } from './secoes/Rodape'
+
+/** A tarefa vem daqui, lida uma vez só: se cada tela lesse o endereço, a antiga tentaria abrir a tarefa da nova. */
+const TELAS: Record<Aba, ComponentType<{ tarefa: string | null }>> = {
+  inicio: Inicio,
+  jogar: Jogar,
+  pecas: Pecas,
+  licoes: Licoes,
+  exercicios: Exercicios,
+  dicas: Dicas,
+}
+const NOME_DO_SITE = document.title
+
+export function App() {
+  const lugar = useLugar()
+  const { aba, tarefa } = lugar
+  // Dentro de uma tarefa, menu e rodapé saem: ficam o tabuleiro, o pedido e o botão.
+  const foco = emFoco(lugar)
+  const principal = useRef<HTMLElement>(null)
+  // A partida continua viva ao trocar de aba: depois da primeira visita, a tela dela só fica escondida.
+  const [jogou, setJogou] = useState(aba === 'jogar')
+  if (aba === 'jogar' && !jogou) setJogou(true)
+
+  useLayoutEffect(() => void document.documentElement.toggleAttribute('data-foco', foco), [foco])
+
+  const anterior = useRef(aba + tarefa)
+  useEffect(() => {
+    document.title = aba === 'inicio' ? NOME_DO_SITE : `${MENU[aba].nome} | ${NOME_DO_SITE}`
+    if (anterior.current === aba + tarefa) return
+    anterior.current = aba + tarefa
+    irAoTitulo(aba)
+  }, [aba, tarefa])
+
+  const abertas: Aba[] = jogou && aba !== 'jogar' ? [aba, 'jogar'] : [aba]
+  return (
+    <>
+      <a
+        href="#conteudo"
+        className="botao botao-verde sr-only! focus:not-sr-only! focus:fixed! focus:top-3 focus:left-3 focus:z-50"
+        onClick={(e) => {
+          e.preventDefault() // o endereço guarda a aba aberta
+          principal.current?.focus()
+        }}
+      >
+        Pular para o conteúdo
+      </a>
+      {!foco && <Cabecalho />}
+      <main id="conteudo" ref={principal} tabIndex={-1} className="outline-none">
+        {abertas.map((id) => {
+          const Tela = TELAS[id]
+          const cheia = foco && id === aba
+          return (
+            <section
+              key={id}
+              id={id}
+              className={`tela ${cheia ? 'foco' : 'faixa'}`}
+              aria-labelledby={`t-${id}`}
+              hidden={id !== aba}
+            >
+              <Tela tarefa={id === aba ? tarefa : null} />
+            </section>
+          )
+        })}
+      </main>
+      {!foco && <Rodape />}
+      <CartaoGlossario />
+    </>
+  )
+}

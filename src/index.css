@@ -1,0 +1,2696 @@
+/*
+ * Decisões de design
+ * - A organização segue a dos grandes sites de xadrez: menu com ícones na lateral, tabuleiro grande,
+ *   painel escuro ao lado, botões verdes com relevo. No celular o menu vira abas no pé da tela.
+ *   A trilha, a barra de andamento e o resultado em faixa seguem os aplicativos de ensino. Nome, marca, personagens e desenho das peças são próprios.
+ * - Cada aba é uma lista com nomes e contagem. Tocar em um item abre o modo foco (.foco): menu e rodapé saem, e
+ *   ficam a barra de andamento, o pedido, o tabuleiro e a faixa do resultado, colada ao botão de seguir.
+ * - O tabuleiro é medido pela altura da janela (--tab), para a tarefa caber sem rolar. O pedido não muda de tamanho
+ *   durante a tarefa, para o tabuleiro não sair do lugar entre um toque e outro.
+ * - O início é um caminho: cada etapa tem uma cor, cada parada tem nome, e nada fica trancado.
+ * - Um fundo só, marrom quente. O que se destaca é painel (mais escuro) ou botão (mais claro).
+ * - Cada seção tem uma cor; o resto da cor fica para o tabuleiro, para o resultado e para o verde de ação.
+ * - Montserrat nos títulos e botões, Inter no texto corrido. Tudo embutido, assim como as peças.
+ * - Texto escuro sobre o verde dos botões (branco sobre #81b64c não atinge contraste AA).
+ * - Quem explica é sempre o professor (o cavalo), em balão branco.
+ * - Facilidade de uso: o tabuleiro aparece inteiro antes de qualquer leitura longa; teoria e valor da peça vêm
+ *   depois do acerto. Cada tela tem no máximo um botão verde, e ele é o próximo passo. Botão que ainda não serve
+ *   não aparece. Pular, voltar e refazer são texto sem fundo. Os dias praticados não contam sequência nem cobram.
+ * - Os adversários ficam em uma fila só, do mais fraco ao mais forte: a posição já conta a força. Coroa é prêmio,
+ *   nunca cobrança: jogar de novo só aumenta. A pausa do professor usa o amarelo de dica, e não o vermelho de erro.
+ * - Raios: 0.625rem no painel, 0.5rem no que mora dentro dele, 0.3rem no tabuleiro e nos retratos.
+ */
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Montserrat';
+  src: url('./fontes/montserrat-latin.woff2') format('woff2');
+  font-weight: 600 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('./fontes/inter-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Pecas Xadrez Facil';
+  src: url('./fontes/pecas.woff2') format('woff2');
+  font-display: block;
+}
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-titulo: 'Montserrat', var(--font-sans);
+  --font-pecas: 'Pecas Xadrez Facil', 'DejaVu Sans', 'Segoe UI Symbol', 'Apple Symbols', sans-serif;
+
+  --color-fundo: #312e2b;
+  --color-fundo-escuro: #272522;
+  --color-fosso: #1f1d1b;
+  --color-painel: #413d39;
+  --color-painel-claro: #504b46;
+  --color-borda: #57524d;
+  --color-verde: #81b64c;
+  --color-verde-claro: #95c860;
+  --color-verde-sombra: #4d7a28;
+  --color-verde-tinta: #1a2410;
+  --color-casa: #769656;
+  --color-casa-media: #a3b684;
+  --color-creme: #eeeed2;
+  --color-creme-claro: #fafaf0;
+  --color-creme-borda: #d3d3b2;
+  --color-tinta: #262421;
+  --color-texto: #ffffff;
+  --color-texto-suave: #e8e6e1;
+  --color-texto-fraco: #b5b0a8;
+  --color-peca-preta: #5a5551;
+  --color-amarelo: #f7cf46;
+  --color-ambar: #f5a623;
+  --color-laranja: #f09a38;
+  --color-azul: #74a9d1;
+  --color-vermelho: #c93624;
+  --color-certo: #cfe8b4;
+  --color-certo-tinta: #1c2a10;
+  --color-erro: #ffd9d2;
+  --color-erro-tinta: #4a130b;
+  --color-dica: #fdeaa6;
+  --color-dica-tinta: #3d2f05;
+  --color-certo-fundo: #2f4022;
+  --color-erro-fundo: #54291f;
+  --color-dica-fundo: #463b1b;
+  --color-verde-texto: #aee07c;
+  --color-erro-texto: #ffb4a6;
+  --color-coordenada-escura: #1b2610;
+  --color-coordenada-clara: #4c6833;
+  --color-foco-casa: #1b5fd9;
+
+  --radius-painel: 0.625rem;
+  --radius-item: 0.5rem;
+  --ease-pouso: cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 4.25rem;
+    scroll-padding-bottom: 5rem;
+    overflow-x: clip;
+    color-scheme: dark;
+    scrollbar-color: var(--color-borda) var(--color-fundo-escuro);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-fundo);
+    color: var(--color-texto-suave);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--color-amarelo);
+    color: var(--color-tinta);
+  }
+  h1,
+  h2 {
+    font-family: var(--font-titulo);
+    color: var(--color-texto);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+  h1 {
+    font-size: clamp(2.1rem, 3.3vw, 3.3rem);
+  }
+  h2 {
+    font-size: clamp(1.25rem, 1.7vw, 1.45rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-amarelo);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /*
+   * Esqueleto. No computador o menu fica preso à esquerda; em telas menores ele se divide em
+   * barra no topo (marca, som) e abas no pé. É o mesmo HTML nos dois casos.
+   */
+  :root {
+    --painel: var(--color-fundo-escuro);
+    --linha: rgb(255 255 255 / 0.12);
+    --sutil: var(--color-painel);
+    --sutil-forte: var(--color-painel-claro);
+    --lado: max(1rem, env(safe-area-inset-left), 3vw);
+    --abas: calc(4.1rem + env(safe-area-inset-bottom));
+    --barra-foco: 3.5rem;
+  }
+  h1:focus {
+    outline: none;
+  }
+  .lateral {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 3.5rem;
+    padding-inline: max(0.9rem, env(safe-area-inset-left)) max(0.4rem, env(safe-area-inset-right));
+    background: var(--color-fundo-escuro);
+  }
+  .lateral .marca {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    margin-right: auto;
+    font-family: var(--font-titulo);
+    font-size: 1.2rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--color-texto);
+  }
+  .menu {
+    position: fixed;
+    inset: auto 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--color-fundo-escuro);
+    border-top: 1px solid var(--linha);
+  }
+  .menu ul {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    max-width: 40rem;
+    margin-inline: auto;
+    padding: 0.25rem;
+  }
+  .menu a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    height: 3.5rem;
+    border-radius: var(--radius-item);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-texto-fraco);
+  }
+  .menu a:focus-visible {
+    outline-offset: -3px;
+  }
+  .menu svg {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+  .menu a[aria-current] {
+    color: var(--color-texto);
+    background: var(--color-painel);
+  }
+  .menu [data-aba='dicas'],
+  .andamento {
+    display: none;
+  }
+  .som {
+    flex: none;
+    min-width: 2.75rem;
+    padding-inline: 0.5rem;
+    color: var(--color-texto-suave);
+  }
+  .som .rotulo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Ícone de duas camadas: contorno na cor da seção, miolo da mesma cor mais fraca. */
+  .icone {
+    stroke-width: 2.25;
+    fill: color-mix(in srgb, currentColor 28%, transparent);
+  }
+  body {
+    padding-bottom: var(--abas);
+  }
+  @media (height < 30rem) and (width < 64rem) {
+    .lateral {
+      position: static;
+    }
+  }
+  @media (width >= 64rem) {
+    html {
+      scroll-padding-block: 0;
+    }
+    body {
+      padding-bottom: 0;
+    }
+    #raiz {
+      display: grid;
+      grid-template: auto 1fr / 6.25rem minmax(0, 1fr);
+    }
+    #raiz > :is(main, footer) {
+      grid-column: 2;
+    }
+    .lateral {
+      grid-row: 1 / span 2;
+      align-self: start;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.4rem;
+      height: 100svh;
+      padding: 1rem 0.5rem;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .lateral .marca {
+      flex-direction: column;
+      margin: 0 0 0.9rem;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+    .menu {
+      position: static;
+      padding: 0;
+      border: 0;
+    }
+    .menu ul {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      padding: 0;
+    }
+    .menu [data-aba='dicas'] {
+      display: block;
+    }
+    .menu a {
+      height: 4rem;
+      font-size: 0.8125rem;
+      color: var(--color-texto-suave);
+    }
+    .menu a:hover {
+      background: var(--color-fundo);
+      color: var(--color-texto);
+    }
+    .menu a[aria-current] {
+      background: var(--color-painel);
+    }
+    .andamento {
+      display: grid;
+      gap: 0.5rem;
+      margin-top: auto;
+      padding: 0.5rem 0.4rem;
+      font-size: 0.8125rem;
+      line-height: 1.35;
+      text-align: center;
+    }
+    .lateral .som {
+      width: 100%;
+    }
+  }
+  @media (width >= 80rem) {
+    #raiz {
+      grid-template-columns: 14.5rem minmax(0, 1fr);
+    }
+    .lateral {
+      padding: 1.25rem 0.75rem;
+    }
+    .lateral .marca {
+      flex-direction: row;
+      margin-bottom: 1.4rem;
+      padding-inline: 0.6rem;
+      font-size: 1.2rem;
+      text-align: left;
+    }
+    .menu a {
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: 0.9rem;
+      height: 3.25rem;
+      padding-inline: 0.8rem;
+      font-family: var(--font-titulo);
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .menu svg {
+      flex: none;
+      width: 1.75rem;
+      height: 1.75rem;
+    }
+    .lateral .som {
+      justify-content: flex-start;
+      padding-inline: 0.8rem;
+    }
+    .lateral .som .rotulo {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+    }
+    .andamento {
+      padding-inline: 0.8rem;
+      font-size: 0.9375rem;
+      text-align: left;
+    }
+  }
+
+  .faixa {
+    position: relative;
+    padding-block: clamp(1.1rem, 2.4vw, 2rem) clamp(1.5rem, 3vw, 2.5rem);
+    padding-inline: var(--lado);
+  }
+  .miolo {
+    position: relative;
+    max-width: 72rem;
+    margin-inline: auto;
+  }
+  /*
+   * Uma tela por vez. --sobra é a altura que a tela gasta fora do tabuleiro; o que resta da janela é
+   * o lado do tabuleiro.
+   */
+  main {
+    min-height: calc(100svh - 3.5rem - var(--abas));
+  }
+  .tela {
+    --sobra: 13rem;
+    animation: abrir 0.2s;
+  }
+  @keyframes abrir {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (width >= 56rem) {
+    .tela {
+      --tab: clamp(24rem, 100svh - var(--sobra), 46rem);
+    }
+    #inicio {
+      --sobra: 9rem;
+    }
+    #jogar {
+      --sobra: 15.5rem;
+    }
+  }
+  @media (width >= 64rem) {
+    main {
+      min-height: 0;
+    }
+  }
+  .maior {
+    font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+    font-weight: 800;
+  }
+  .painel {
+    border-radius: var(--radius-painel);
+    background: var(--painel);
+  }
+
+  /* Título das listas: nome, uma frase e, à direita, o que já foi feito. */
+  .cabeca {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 0.9rem 3rem;
+    margin-bottom: clamp(1rem, 2vw, 1.5rem);
+  }
+  .cabeca h1,
+  .abre-caminho h1 {
+    font-size: clamp(1.6rem, 2.6vw, 2.2rem);
+  }
+  .cabeca > div:first-child > p {
+    max-width: 60ch;
+    margin-top: 0.4rem;
+    line-height: 1.45;
+  }
+  .placar {
+    display: grid;
+    gap: 0.45rem;
+    width: 100%;
+  }
+  .placar p {
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--color-texto);
+  }
+  @media (width >= 40rem) {
+    .cabeca .placar {
+      flex: none;
+      width: 15rem;
+    }
+  }
+  .grupo {
+    margin: clamp(1.75rem, 3vw, 2.25rem) 0 0.75rem;
+  }
+  .grupo:has(+ .sob-grupo) {
+    margin-bottom: 0.2rem;
+  }
+  .sob-grupo {
+    margin-bottom: 0.75rem;
+  }
+  section:first-of-type > .grupo {
+    margin-top: 0;
+  }
+
+  /* Listas das abas: figura, nome, uma linha e o estado. O cartão inteiro é o botão. */
+  .cartoes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+  @media (width >= 48rem) {
+    .cartoes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.9rem;
+    }
+  }
+  @media (width >= 84rem) {
+    .cartoes[data-colunas='3'] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .cartao {
+    position: relative;
+    display: flex;
+    align-items: start;
+    gap: clamp(0.9rem, 1.4vw, 1.15rem);
+    height: 100%;
+    padding: 0.8rem;
+    border-radius: 0.75rem;
+    background: var(--painel);
+    box-shadow: 0 4px 0 rgb(0 0 0 / 0.3);
+    transition:
+      transform 0.12s var(--ease-pouso),
+      background-color 0.12s;
+  }
+  .cartao:hover {
+    background: color-mix(in oklab, var(--painel), var(--color-painel) 55%);
+  }
+  .cartao:active {
+    transform: translateY(2px);
+  }
+  .cartao[data-atual] {
+    box-shadow:
+      inset 0 0 0 3px var(--color-verde),
+      0 4px 0 rgb(0 0 0 / 0.3);
+  }
+  .cartao > .figura {
+    flex: none;
+  }
+  .cartao .quadro {
+    width: clamp(6.25rem, 9vw, 7.5rem);
+  }
+  .cartao:has(.quadro) > .dizeres {
+    min-height: clamp(6.25rem, 9vw, 7.5rem);
+  }
+  /* Texto curto fica centrado na figura; texto comprido começa no alto dela. */
+  .cartao > .dizeres {
+    flex: 1;
+    min-width: 0;
+    min-height: 3.75rem;
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 0.25rem;
+    padding-right: 1.4rem;
+  }
+  .cartao .nome {
+    font-family: var(--font-titulo);
+    font-size: 1.1875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--color-texto);
+  }
+  .cartao .texto {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .cartao .detalhe {
+    display: grid;
+    gap: 0.4rem;
+    width: 100%;
+    max-width: 14rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--color-texto);
+  }
+  .cartao .detalhe > .barra {
+    height: 0.45rem;
+  }
+  .cartao .botao {
+    margin-top: 0.35rem;
+  }
+  .cartao > .seta {
+    position: absolute;
+    right: 0.7rem;
+    top: 50%;
+    width: 1.4rem;
+    height: 1.4rem;
+    margin-top: -0.7rem;
+    color: var(--color-texto-fraco);
+  }
+  .selo-feita {
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: var(--color-verde);
+    color: var(--color-verde-tinta);
+  }
+  .selo-feita > svg {
+    width: 1rem;
+    height: 1rem;
+    stroke-width: 3.5;
+  }
+  .cartao[data-feita] > .dizeres {
+    padding-right: 2rem;
+  }
+  .cartao > .selo-feita {
+    position: absolute;
+    top: 0.7rem;
+    right: 0.7rem;
+  }
+  /* Casa de tabuleiro com uma figura em cima: peças, temas e títulos de tarefa. */
+  .ladrilho {
+    display: grid;
+    place-items: center;
+    width: 3.75rem;
+    height: 3.75rem;
+    border-radius: var(--radius-item);
+    background: var(--color-casa);
+    font-size: 3.1rem;
+    line-height: 1;
+  }
+  .ladrilho > .icone {
+    width: 2rem;
+    height: 2rem;
+  }
+  .ladrilho:has(> .icone) {
+    background: color-mix(in oklab, var(--color-laranja) 20%, var(--color-fundo));
+    color: var(--color-laranja);
+  }
+  .quadro {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 0.35rem;
+    container-type: inline-size;
+  }
+  .quadro[data-lado='5'] {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .quadro > span {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    background: var(--color-casa);
+    font-size: 11.5cqw;
+  }
+  .quadro[data-lado='5'] > span {
+    font-size: 18cqw;
+  }
+  .quadro > [data-clara] {
+    background: var(--color-creme);
+  }
+  .quadro > [data-alvo] {
+    background-image: linear-gradient(rgb(255 255 51 / 0.42) 0 0);
+  }
+  .quadro > [data-alvo]::after {
+    content: '';
+    position: absolute;
+    inset: 33%;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.38);
+  }
+  .quadro > [data-alvo='captura']::after {
+    inset: 5%;
+    border: 1.6cqw solid rgb(0 0 0 / 0.38);
+    background: none;
+  }
+
+  /* Revisão: uma faixa antes dos temas quando há cartões, ou depois deles quando não há. */
+  .faixa-revisao,
+  .ao-lado > .atalho {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: 4.25rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--painel);
+    box-shadow: 0 4px 0 rgb(0 0 0 / 0.3);
+    line-height: 1.35;
+    transition: background-color 0.12s;
+  }
+  .faixa-revisao {
+    margin-top: clamp(1.75rem, 3vw, 2.25rem);
+  }
+  .faixa-revisao[data-cheia] {
+    margin: 0 0 1.75rem;
+  }
+  :is(.faixa-revisao, .atalho):hover {
+    background: color-mix(in oklab, var(--painel), var(--color-painel) 55%);
+  }
+  :is(.faixa-revisao, .atalho) > span {
+    flex: 1;
+    min-width: 0;
+  }
+  :is(.faixa-revisao, .atalho) > span > * {
+    display: block;
+    font-size: 1rem;
+  }
+  :is(.faixa-revisao, .atalho) strong {
+    font-family: var(--font-titulo);
+    font-size: 1.0625rem;
+    color: var(--color-texto);
+  }
+  .faixa-revisao > svg:first-child {
+    color: var(--color-laranja);
+  }
+  :is(.faixa-revisao, .atalho) > :is(.icone, .retrato) {
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  :is(.faixa-revisao, .atalho) > svg:last-child {
+    flex: none;
+    width: 1.4rem;
+    height: 1.4rem;
+    color: var(--color-texto-fraco);
+  }
+
+  /* Início: o caminho à esquerda e, ao lado, o que retomar. No celular vira uma coluna só. */
+  .grade-do-inicio {
+    display: grid;
+    gap: 1rem;
+  }
+  .abre-caminho > p {
+    margin-top: 0.3rem;
+  }
+  .abre-caminho > .placar {
+    margin-top: 0.7rem;
+  }
+  .ao-lado {
+    display: grid;
+    align-content: start;
+    gap: 0.8rem;
+  }
+  .ao-lado > .semana {
+    padding: 0.4rem 0.2rem;
+  }
+  .continuar {
+    position: fixed;
+    inset: auto 0 var(--abas);
+    z-index: 20;
+    padding: 0.6rem var(--lado) 0.75rem;
+    background: var(--color-fundo);
+    border-top: 1px solid var(--linha);
+  }
+  .continuar > .botao {
+    max-width: 40rem;
+    min-height: 3.75rem;
+    margin-inline: auto;
+    display: flex;
+    padding-block: 0.4rem;
+  }
+  .continuar small {
+    margin-top: 0;
+  }
+  .continuar > .botao > svg {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  @media (width < 64rem) {
+    #raiz:has(.continuar) > footer {
+      padding-bottom: 7rem;
+    }
+  }
+  @media (width >= 64rem) {
+    .grade-do-inicio {
+      grid-template-columns: minmax(0, 1fr) 21rem;
+      grid-template-rows: auto 1fr;
+      gap: 1.25rem clamp(1.5rem, 3vw, 2.5rem);
+    }
+    .grade-do-inicio > .ao-lado {
+      grid-area: 2 / 2;
+    }
+    .boas-vindas + .grade-do-inicio > .ao-lado {
+      grid-area: 1 / 2 / span 2;
+      padding-top: 0.2rem;
+    }
+    .abre-caminho {
+      align-self: end;
+    }
+    .continuar {
+      position: static;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    .continuar > .botao {
+      min-height: 5rem;
+    }
+  }
+  .boas-vindas {
+    display: grid;
+    gap: 1.5rem clamp(1.5rem, 3.4vw, 4rem);
+    align-items: center;
+    margin-bottom: clamp(2rem, 4vw, 3.5rem);
+  }
+  .boas-vindas h1 + p {
+    margin-top: 0.75rem;
+    font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
+    line-height: 1.4;
+  }
+  .boas-vindas h2 {
+    margin-top: 1.25rem;
+  }
+  .boas-vindas .botao-heroi {
+    margin-top: 0.8rem;
+  }
+  .legenda {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3rem;
+    margin-top: 0.75rem;
+    font-size: 1.125rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--color-texto);
+  }
+  .legenda > p {
+    flex: 1;
+  }
+  @media (width < 40rem) {
+    .legenda {
+      padding-inline: var(--lado);
+    }
+  }
+  @media (width >= 56rem) {
+    .boas-vindas {
+      grid-template-columns: minmax(0, var(--tab)) minmax(19rem, 27rem);
+      justify-content: center;
+    }
+    .boas-vindas > :first-child {
+      order: 1;
+    }
+  }
+  .passeio-e-conta {
+    display: grid;
+    gap: 1rem;
+    padding: 1.1rem;
+  }
+  .passeio-e-conta p {
+    margin-top: 0.4rem;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  @media (width >= 34rem) and (width < 64rem) {
+    .passeio-e-conta {
+      grid-template-columns: 15rem minmax(0, 1fr);
+      align-items: center;
+      gap: 1.75rem;
+    }
+  }
+
+  /*
+   * O caminho. Cada etapa tem uma cor e abre como gaveta; dentro dela, as paradas descem em curva, cada uma
+   * numa casa de tabuleiro com o nome ao lado. Feita: casa cheia e visto. Da vez: aro claro e "Agora".
+   */
+  .caminho {
+    display: grid;
+    align-content: start;
+    gap: 0.8rem;
+  }
+  .etapa {
+    border-radius: 0.75rem;
+    background: var(--painel);
+    box-shadow: 0 4px 0 rgb(0 0 0 / 0.3);
+  }
+  .etapa > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.9rem;
+    min-height: 4.5rem;
+    padding: 0.7rem 1rem;
+    border-radius: inherit;
+    list-style: none;
+    line-height: 1.35;
+    cursor: pointer;
+  }
+  .etapa > summary::-webkit-details-marker {
+    display: none;
+  }
+  .etapa > summary:hover {
+    background: color-mix(in oklab, var(--painel), var(--color-painel) 55%);
+  }
+  .etapa h2 {
+    font-size: 1.125rem;
+  }
+  .etapa h2 + span {
+    font-size: 1rem;
+  }
+  .emblema {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--radius-item);
+    background: color-mix(in oklab, var(--cor) 22%, var(--color-fundo));
+    color: var(--cor);
+  }
+  .emblema > svg {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+  .emblema > svg:not(.icone) {
+    stroke-width: 3.5;
+  }
+  .etapa .conta {
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--color-texto);
+  }
+  /* No celular a contagem desce para baixo do texto, e o nome ganha a linha inteira. */
+  @media (width < 40rem) {
+    .etapa > summary {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      row-gap: 0;
+    }
+    .etapa > summary > .emblema,
+    .etapa > summary > svg {
+      grid-row: 1 / span 2;
+    }
+    .etapa > summary > svg {
+      grid-column: 3;
+    }
+    .etapa .conta {
+      grid-area: 2 / 2;
+      font-size: 1rem;
+    }
+  }
+  .etapa > summary > svg {
+    width: 1.3rem;
+    height: 1.3rem;
+    color: var(--color-texto-fraco);
+    transition: transform 0.15s;
+  }
+  .etapa[open] > summary > svg {
+    transform: rotate(180deg);
+  }
+  .etapa > ol {
+    --passo: clamp(0.9rem, 5.5vw, 3.25rem);
+    --casa: 3.75rem;
+    --altura: 5.5rem;
+    padding: 0.4rem 1rem 1.1rem;
+  }
+  .etapa li {
+    position: relative;
+    height: var(--altura);
+    padding-left: calc(var(--x) * var(--passo));
+  }
+  .etapa li:last-child {
+    height: auto;
+    min-height: var(--casa);
+  }
+  .trecho {
+    position: absolute;
+    left: calc(var(--casa) / 2);
+    top: calc(var(--casa) / 2 - var(--altura));
+    width: calc(2 * var(--passo));
+    height: var(--altura);
+    overflow: visible;
+    fill: none;
+    stroke: var(--color-painel-claro);
+    stroke-width: 7;
+    stroke-linecap: round;
+  }
+  .trecho > path {
+    vector-effect: non-scaling-stroke;
+  }
+  .trecho[data-feito] {
+    stroke: color-mix(in oklab, var(--cor) 65%, var(--color-fundo));
+  }
+  .parada {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: var(--casa);
+    width: fit-content;
+    max-width: 100%;
+    border-radius: 0.9rem;
+    line-height: 1.3;
+  }
+  .casa-do-caminho {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--casa);
+    height: var(--casa);
+    border-radius: 0.9rem;
+    background: color-mix(in oklab, var(--cor) 16%, var(--color-painel));
+    box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.28);
+    color: var(--cor);
+    font-family: var(--font-titulo);
+    font-size: 1.5rem;
+    font-weight: 800;
+    padding-bottom: 4px;
+    transition: transform 0.12s var(--ease-pouso);
+  }
+  .parada:hover .casa-do-caminho {
+    transform: translateY(-2px);
+  }
+  .casa-do-caminho > .peca {
+    font-size: 2.9rem;
+  }
+  .casa-do-caminho > .icone {
+    width: 1.9rem;
+    height: 1.9rem;
+  }
+  .casa-do-caminho > .retrato {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .parada[data-feita] .casa-do-caminho {
+    background: color-mix(in oklab, var(--cor) 72%, var(--color-fundo-escuro));
+    color: var(--color-tinta);
+  }
+  .parada[data-atual] .casa-do-caminho {
+    outline: 3px solid var(--color-texto);
+    outline-offset: 3px;
+  }
+  .casa-do-caminho > .selo-feita {
+    position: absolute;
+    top: -0.45rem;
+    right: -0.45rem;
+    outline: 3px solid var(--painel);
+  }
+  .parada .nome {
+    font-family: var(--font-titulo);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--color-texto);
+  }
+  .parada .texto {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.9375rem;
+  }
+  .parada[data-atual] {
+    gap: 1.25rem;
+  }
+  .agora {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 0.3rem;
+    background: var(--color-texto);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--color-tinta);
+  }
+
+  /*
+   * Modo foco. Menu e rodapé saem; fica a barra com sair, andamento e som. No celular é uma coluna: pedido,
+   * tabuleiro e a faixa do resultado com o botão. No computador, tabuleiro à esquerda e tudo isso num painel.
+   */
+  [data-foco] {
+    scroll-padding-block: 3.5rem 0;
+  }
+  [data-foco] body {
+    padding-bottom: 0;
+  }
+  [data-foco] #raiz {
+    display: block;
+  }
+  .foco {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: 100svh;
+    padding-inline: var(--lado);
+  }
+  .tela[hidden] {
+    display: none;
+  }
+  .foco-topo {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: none;
+    height: var(--barra-foco);
+    margin-inline: calc(-1 * var(--lado));
+    padding-inline: max(0.4rem, env(safe-area-inset-left)) max(0.4rem, env(safe-area-inset-right));
+    background: var(--color-fundo);
+  }
+  .sair {
+    flex: none;
+    width: 2.75rem;
+    padding: 0;
+    color: var(--color-texto-suave);
+  }
+  .foco-topo > .som {
+    width: 2.75rem;
+    padding: 0;
+  }
+  .sair > svg {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+  .andar,
+  .onde {
+    flex: 1;
+    min-width: 0;
+  }
+  .andar {
+    position: relative;
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+  .andar > p,
+  p.onde {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    color: var(--color-texto);
+  }
+  .andar > p {
+    position: absolute;
+    inset: 0.55rem 0 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .andar > ol {
+    display: flex;
+  }
+  .andar li {
+    flex: 1;
+    min-width: 0;
+  }
+  /* O pedaço visível é fino, mas o toque vale na altura toda da barra. */
+  .andar li > * {
+    display: flex;
+    align-items: end;
+    height: 3.25rem;
+    padding: 0 0.15rem 0.7rem;
+    border-radius: 0.4rem;
+  }
+  .andar li > ::after {
+    content: '';
+    flex: 1;
+    height: 0.6rem;
+    border-radius: 1rem;
+    background: var(--color-painel-claro);
+  }
+  .andar a:hover::after {
+    background: var(--color-texto-fraco);
+  }
+  .andar [data-feita]::after,
+  .andar a[data-feita]:hover::after {
+    background: var(--color-verde);
+  }
+  .andar [data-atual]::after,
+  .andar a[data-atual]:hover::after {
+    background: var(--color-creme-claro);
+  }
+  /* A da vez, já feita: continua clara, só que verde. */
+  .andar [data-atual][data-feita]::after,
+  .andar a[data-atual][data-feita]:hover::after {
+    background: var(--color-verde-texto);
+  }
+
+  .mesa {
+    display: grid;
+    gap: 0.75rem;
+    align-items: start;
+  }
+  .mesa > .base {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+  .foco > .mesa,
+  .foco > .contents > .mesa {
+    flex: 1;
+    grid-template-rows: auto auto 1fr;
+  }
+  .topo {
+    display: grid;
+    gap: 0.6rem;
+  }
+  .nome-da-tarefa {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    min-width: 0;
+  }
+  .nome-da-tarefa h1 {
+    font-size: clamp(1.3rem, 2.2vw, 1.75rem);
+  }
+  .nome-da-tarefa p {
+    margin-top: 0.15rem;
+    line-height: 1.35;
+  }
+  .pedido {
+    font-weight: 600;
+  }
+  .balao div + .pedido {
+    margin-top: 0.35rem;
+  }
+  .balao p + p {
+    margin-top: 0.35rem;
+  }
+  .pretas {
+    margin-right: 0.35rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 0.3rem;
+    background: var(--color-tinta);
+    color: var(--color-texto);
+  }
+
+  /* A faixa do resultado: cor, palavra, motivo e botão no mesmo lugar. */
+  .foco .base {
+    --tinta: var(--color-texto);
+    transition: background-color 0.15s;
+  }
+  .foco .base[data-tom='certo'] {
+    --tinta: var(--color-verde-texto);
+    background: var(--color-certo-fundo);
+  }
+  .foco .base[data-tom='erro'] {
+    --tinta: var(--color-erro-texto);
+    background: var(--color-erro-fundo);
+  }
+  .foco .base[data-tom='dica'] {
+    --tinta: var(--color-amarelo);
+    background: var(--color-dica-fundo);
+  }
+  .foco .base:is([data-tom='certo'], [data-tom='erro'], [data-tom='dica']) {
+    --sutil: rgb(255 255 255 / 0.14);
+    --sutil-forte: rgb(255 255 255 / 0.22);
+    color: var(--color-texto);
+  }
+  .resultado {
+    line-height: 1.45;
+    color: var(--color-texto);
+    animation: surgir 0.25s var(--ease-pouso);
+  }
+  .veredito {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.2rem;
+    font-family: var(--font-titulo);
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--tinta);
+  }
+  .veredito > svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    stroke-width: 2.5;
+  }
+  .lembrete,
+  .depois {
+    line-height: 1.45;
+  }
+  .lista-de-lances {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .depois strong {
+    color: var(--color-texto);
+  }
+  .acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .acoes:empty {
+    display: none;
+  }
+  /* O botão principal preenche a linha. O que é opcional (pular, voltar, refazer) ocupa só o próprio texto. */
+  .acoes > .botao {
+    flex: 1 1 auto;
+    min-height: 3rem;
+  }
+  .acoes > .botao-liso {
+    flex: 0 1 auto;
+    padding-inline: 0.75rem;
+    color: var(--color-texto-suave);
+  }
+  .acoes > .botao-icone {
+    flex: none;
+    width: 3rem;
+  }
+  .fim-da-licao {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    width: 100%;
+    max-width: 36rem;
+    margin-inline: auto;
+    padding-block: 1.5rem;
+    text-align: center;
+  }
+  .fim-da-licao > p {
+    font-size: 1.125rem;
+    line-height: 1.5;
+  }
+  .fim-da-licao strong {
+    color: var(--color-texto);
+  }
+  .fim-da-licao > .acoes {
+    width: 100%;
+    margin-top: 0.75rem;
+  }
+  .fim-da-licao .botao {
+    min-height: 3.5rem;
+    font-size: 1.125rem;
+  }
+
+  @media (width < 56rem) {
+    .foco .base {
+      align-self: stretch;
+      margin-inline: calc(-1 * var(--lado));
+      padding: 0.75rem var(--lado) calc(0.9rem + env(safe-area-inset-bottom));
+    }
+    .nome-da-tarefa > .ladrilho {
+      width: 2.75rem;
+      height: 2.75rem;
+      font-size: 2.3rem;
+    }
+    .fim-da-licao {
+      justify-content: start;
+      padding-top: 12svh;
+    }
+    .fim-da-licao > .acoes {
+      margin-top: auto;
+    }
+    .foco .acoes {
+      margin-top: auto;
+    }
+    .foco .acoes > .botao-verde {
+      order: -1;
+    }
+    .foco .acoes > .botao-icone {
+      order: -2;
+    }
+    .lista-de-lances {
+      order: 1;
+    }
+    /* Modo compacto: o pedido ocupa a largura toda, sem retrato. Vale em tela baixa e nos lances especiais. */
+    .foco .mesa:has(.topo p + p) {
+      --figura: none;
+      --fala: 1rem;
+    }
+    .foco .topo :is(.ladrilho, .retrato) {
+      display: var(--figura, grid);
+    }
+    .foco .topo .balao::before {
+      display: var(--figura, block);
+    }
+    .foco .topo .balao {
+      min-height: 0;
+      padding-block: 0.6rem;
+      font-size: var(--fala, inherit);
+      line-height: 1.4;
+    }
+  }
+  /*
+   * Tela baixa: o tabuleiro precisa caber inteiro. O pedido ocupa a largura toda, sem o retrato; o botão
+   * encosta no tabuleiro, e o conselho que pode esperar vem depois dele.
+   */
+  @media (width < 56rem) and (height < 48rem) {
+    .foco .mesa {
+      --figura: none;
+      --fala: 1rem;
+      gap: 0.5rem;
+    }
+    .foco .topo {
+      gap: 0.4rem;
+    }
+    .foco .mesa > .tab {
+      width: min(100% + 2 * var(--lado), max(18rem, 100svh - 17rem));
+      justify-self: center;
+      margin-inline: 0;
+    }
+    /* Os lances especiais têm duas explicações antes do pedido: o tabuleiro cede um pouco. */
+    .foco .mesa:has(.topo p + p) > .tab {
+      width: min(100% + 2 * var(--lado), max(18rem, 100svh - 20.25rem));
+    }
+    .foco .acoes {
+      margin-top: 0;
+    }
+    .lembrete {
+      order: 1;
+    }
+    /* A pausa precisa mostrar o tabuleiro, o motivo e os dois botões ao mesmo tempo. */
+    .foco [data-pausa] :is(.fala > .retrato, .balao > svg, .tab > .lado, .vantagem),
+    .foco [data-pausa] .balao::before {
+      display: none;
+    }
+    .foco [data-pausa] .balao {
+      min-height: 0;
+      padding-block: 0.5rem;
+      line-height: 1.4;
+    }
+    .foco [data-pausa] > .jogo > .corpo {
+      gap: 0.5rem;
+    }
+  }
+  @media (width < 24rem) {
+    /* Seis partes e o sair, cada um com 44px. O som continua na barra das listas. */
+    .foco-topo {
+      gap: 0;
+      padding-inline: 0.3rem;
+    }
+    .cartao .quadro {
+      width: 5.25rem;
+    }
+    .foco-topo:has(.andar) > .som,
+    .onde .nivel {
+      display: none;
+    }
+    /* O cartão do fim da partida precisa caber dentro do tabuleiro. */
+    .fim .botao {
+      flex: 1 1 40%;
+      padding-inline: 0.5rem;
+      font-size: 1rem;
+    }
+    .fim .botao > svg {
+      display: none;
+    }
+  }
+  @media (width >= 56rem) {
+    .foco {
+      --sobra: calc(var(--barra-foco) + 2rem);
+      --tab: clamp(24rem, 100svh - var(--sobra), 54rem);
+      gap: 0.5rem;
+      padding-bottom: 1.5rem;
+    }
+    #jogar.foco {
+      --sobra: calc(var(--barra-foco) + 8.5rem);
+    }
+    .mesa {
+      --folga: clamp(1rem, 1.6vw, 1.5rem);
+      grid-template-columns: minmax(0, var(--tab)) minmax(19rem, 27rem);
+      grid-template-rows: auto 1fr;
+      justify-content: center;
+      gap: 0 clamp(0.9rem, 1.6vw, 1.5rem);
+    }
+    .foco > .mesa,
+    .foco > .contents > .mesa {
+      flex: none;
+      grid-template-rows: auto 1fr;
+    }
+    .mesa::before {
+      content: '';
+      grid-area: 1 / 2 / span 2;
+      align-self: stretch;
+      border-radius: var(--radius-painel);
+      background: var(--painel);
+    }
+    .mesa > .tab {
+      grid-area: 1 / 1 / span 2;
+    }
+    .mesa > .topo {
+      grid-area: 1 / 2;
+      gap: 1rem;
+      padding: var(--folga) var(--folga) 0;
+    }
+    .foco .topo,
+    .foco .resposta {
+      font-size: 1.125rem;
+    }
+    .mesa > .base {
+      grid-area: 2 / 2;
+      align-self: end;
+      padding: 1rem var(--folga) var(--folga);
+      border-radius: 0 0 var(--radius-painel) var(--radius-painel);
+    }
+  }
+  .ponta-a-ponta {
+    width: 100%;
+    min-width: 0;
+    max-width: 54rem;
+    justify-self: center;
+  }
+  @media (width >= 40rem) and (width < 56rem) {
+    .ponta-a-ponta {
+      max-width: min(100svh - 20rem, 40rem);
+    }
+  }
+  @media (width < 40rem) {
+    .ponta-a-ponta {
+      width: auto;
+      max-width: none;
+      justify-self: stretch;
+      margin-inline: calc(-1 * var(--lado));
+    }
+    .ponta-a-ponta .tabuleiro {
+      border-radius: 0;
+    }
+  }
+
+  /* Rodapé: duas notas, sem repetir a marca. */
+  footer > .miolo {
+    display: grid;
+    gap: 1rem 3rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--linha);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  footer .botao-liso {
+    margin: 0.25rem 0 0 -0.75rem;
+    padding-inline: 0.75rem;
+    color: var(--color-texto-suave);
+  }
+  footer .confirmar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.6rem;
+    color: var(--color-texto);
+  }
+  footer .confirmar > span {
+    width: 100%;
+  }
+  @media (width >= 56rem) {
+    footer > .miolo {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .botao {
+    --relevo: rgb(0 0 0 / 0.35);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    min-height: 2.875rem;
+    padding: 0.5rem 1.1rem;
+    border-radius: var(--radius-item);
+    font-family: var(--font-titulo);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    background: var(--sutil);
+    color: var(--color-texto);
+    box-shadow: 0 3px 0 var(--relevo);
+    transition:
+      transform 0.1s,
+      background-color 0.12s;
+  }
+  .botao > svg {
+    flex: none;
+    width: 1.2em;
+    height: 1.2em;
+  }
+  .botao:hover:not(:disabled) {
+    background: var(--sutil-forte);
+  }
+  .botao:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--relevo);
+  }
+  .botao:disabled {
+    opacity: 0.42;
+  }
+  .botao-verde {
+    --relevo: var(--color-verde-sombra);
+    background: var(--color-verde);
+    color: var(--color-verde-tinta);
+    font-weight: 800;
+  }
+  .botao-verde:hover:not(:disabled) {
+    background: var(--color-verde-claro);
+  }
+  .botao-grande {
+    min-height: 3.5rem;
+    padding-inline: 1.6rem;
+    font-size: 1.15rem;
+  }
+  .botao-liso,
+  .botao-liso:active:not(:disabled) {
+    background: transparent;
+    box-shadow: none;
+  }
+  /* Os botões grandes do início: figura, nome e uma linha de explicação. */
+  .botao-heroi {
+    justify-content: flex-start;
+    gap: 1.1rem;
+    width: 100%;
+    min-height: 5.4rem;
+    padding: 0.8rem 1.25rem;
+    border-radius: 0.75rem;
+    font-size: clamp(1.15rem, 1.7vw, 1.4rem);
+    text-align: left;
+    box-shadow: 0 5px 0 var(--relevo);
+  }
+  .botao-heroi > svg,
+  .botao-heroi > .retrato {
+    flex: none;
+    width: 3rem;
+    height: 3rem;
+  }
+  .botao-heroi > svg {
+    padding: 0.3rem;
+  }
+  .botao-heroi > .peca {
+    font-size: 3rem;
+  }
+  .botao-heroi small {
+    display: block;
+    margin-top: 0.2rem;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  .botao-icone {
+    width: 2.875rem;
+    padding: 0;
+  }
+  /* Na partida, os dois pedidos de socorro ficam colados à fala do professor. O resto vem no pé, sem peso. */
+  .comandos,
+  .menores {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .comandos > .botao,
+  .menores > .botao {
+    padding-inline: 0.4rem;
+    white-space: nowrap;
+  }
+  .comandos {
+    grid-template-columns: auto auto;
+  }
+  .decisao {
+    scroll-margin-bottom: 0.75rem;
+  }
+  @media (width < 24rem) {
+    .comandos {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .comandos > .botao {
+      font-size: 1rem;
+      line-height: 1.15;
+      white-space: normal;
+    }
+    .comandos > .botao > svg {
+      display: none;
+    }
+  }
+  .menores > .botao {
+    color: var(--color-texto-suave);
+    font-size: 0.9375rem;
+  }
+  .botao-perigo {
+    background: var(--color-vermelho);
+    color: var(--color-texto);
+  }
+  .botao-perigo:hover:not(:disabled) {
+    background: var(--color-vermelho);
+  }
+  /* Três níveis de ajuda: a peça, a casa, a solução. */
+  .niveis {
+    display: inline-flex;
+    gap: 0.2rem;
+  }
+  .niveis > span {
+    width: 0.4rem;
+    height: 0.95rem;
+    border-radius: 0.2rem;
+    background: currentColor;
+    opacity: 0.28;
+  }
+  .niveis > [data-usada] {
+    background: var(--color-amarelo);
+    opacity: 1;
+  }
+
+  .termo {
+    display: inline;
+    font: inherit;
+    color: inherit;
+    text-decoration: underline dotted currentColor 2px;
+    text-underline-offset: 0.22em;
+    border-radius: 0.2rem;
+    /* aumenta a área de toque sem mexer na linha do texto */
+    padding-block: 0.6em;
+    margin-block: -0.6em;
+  }
+  .glossario {
+    position: fixed;
+    inset: auto 1rem calc(var(--abas) + 0.75rem);
+    margin-inline: auto;
+    width: auto;
+    max-width: 30rem;
+    padding: 1.25rem 1.4rem;
+    border: 0;
+    border-radius: var(--radius-painel);
+    background: var(--color-creme-claro);
+    color: var(--color-tinta);
+    box-shadow: 0 18px 50px rgb(0 0 0 / 0.5);
+  }
+  .glossario:popover-open {
+    animation: surgir 0.22s var(--ease-pouso);
+  }
+
+  .peca {
+    display: grid;
+    width: 1em;
+    height: 1em;
+    font-family: var(--font-pecas);
+    font-weight: 400;
+    line-height: 1;
+    user-select: none;
+  }
+  .peca > span {
+    grid-area: 1 / 1;
+  }
+  /*
+   * Peça cheia. A silhueta de baixo dá o contorno e a cor dos vincos; o símbolo Unicode por cima,
+   * vazado nos vincos, recebe a luz.
+   */
+  .peca {
+    --contorno: #4a4642;
+    --vinco: #8b8781;
+    --luz: linear-gradient(#fff 45%, #dcd9d3);
+  }
+  .peca[data-cor='b'] {
+    --contorno: #2a2724;
+    --vinco: #9a958e;
+    --luz: linear-gradient(#66615c 35%, #45413d);
+  }
+  .peca > :first-child {
+    color: var(--vinco);
+    paint-order: stroke fill;
+    -webkit-text-stroke: 0.055em var(--contorno);
+    text-shadow: 0 0.03em 0.04em rgb(0 0 0 / 0.35);
+  }
+  .peca > :last-child {
+    background: var(--luz);
+    background-clip: text;
+    color: transparent;
+  }
+  /* Fora do tabuleiro o fundo é escuro: as pretas ganham contorno claro. */
+  .capturas .peca[data-cor='b'],
+  .escolha .peca[data-cor='b'] {
+    --contorno: #e0dbd2;
+    --luz: linear-gradient(#4a4641, #33302c);
+  }
+  .retrato {
+    display: block;
+    flex: none;
+    border-radius: 0.3rem;
+  }
+
+  .tabuleiro {
+    position: relative;
+    display: grid;
+    grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr));
+    aspect-ratio: 1;
+    /* tom médio: esconde a emenda entre casas quando a largura não é múltipla de 8 */
+    background: linear-gradient(var(--color-casa-media) 0 0) content-box;
+    container-type: inline-size;
+    border-radius: 0.3rem;
+    isolation: isolate;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .casa {
+    --cor-casa: var(--color-casa);
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    background: var(--cor-casa);
+    touch-action: manipulation;
+    cursor: default;
+  }
+  .casa[data-clara] {
+    --cor-casa: var(--color-creme);
+  }
+  .casa:nth-child(1) {
+    border-top-left-radius: inherit;
+  }
+  .casa:nth-child(8) {
+    border-top-right-radius: inherit;
+  }
+  .casa:nth-child(57) {
+    border-bottom-left-radius: inherit;
+  }
+  .casa:nth-child(64) {
+    border-bottom-right-radius: inherit;
+  }
+  /* Só as peças que podem ser arrastadas seguram o dedo; no resto a página rola normalmente. */
+  .casa[data-minha] {
+    cursor: grab;
+    touch-action: none;
+  }
+  .casa[data-alvo] {
+    cursor: pointer;
+  }
+  .casa:focus-visible {
+    outline: 0.5cqw solid var(--color-foco-casa);
+    outline-offset: -0.5cqw;
+    z-index: 2;
+  }
+  .casa .peca {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    font-size: 12.5cqw;
+    z-index: 1;
+    will-change: transform;
+  }
+  .casa .peca > span {
+    transform: scale(0.92);
+    transform-origin: 50% 90%;
+  }
+  .linha,
+  .coluna {
+    position: absolute;
+    color: var(--color-coordenada-escura);
+    font-size: clamp(12px, 2.2cqw, 14px);
+    font-weight: 700;
+    line-height: 1;
+    pointer-events: none;
+  }
+  .linha {
+    left: 0.5%;
+  }
+  .coluna {
+    bottom: 0.4%;
+  }
+  /* Nos tabuleiros pequenos das dicas, letras menores para não encostar nas peças. */
+  @container (width < 18rem) {
+    .linha,
+    .coluna {
+      font-size: 9.5px;
+    }
+  }
+  .linha[data-clara],
+  .coluna[data-clara] {
+    color: var(--color-coordenada-clara);
+  }
+
+  /* Lance feito e casa escolhida: o amarelo-limão que todo site de xadrez usa. */
+  .casa[data-ultimo],
+  .casa[data-marca='foco'],
+  .casa[data-selecionada] {
+    background-image: linear-gradient(rgb(255 255 51 / 0.5) 0 0);
+  }
+  .casa[data-marca='certo'] {
+    background-image: linear-gradient(rgb(104 178 40 / 0.85) 0 0);
+  }
+  .casa[data-marca='erro'] {
+    background-image: linear-gradient(rgb(216 64 47 / 0.72) 0 0);
+  }
+  .casa[data-marca='dica'],
+  .casa[data-marca='alvo'] {
+    background-image: linear-gradient(rgb(247 207 70 / 0.5) 0 0);
+    box-shadow: inset 0 0 0 0.9cqw var(--color-amarelo);
+  }
+  .casa[data-marca='dica']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 0.9cqw var(--color-ambar);
+    animation: pulsar 1.1s ease-in-out infinite alternate;
+  }
+  .casa[data-xeque]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, #ff2a14 10%, rgb(224 40 20 / 0.75) 50%, rgb(200 30 10 / 0.25) 100%);
+    animation: pulsar 0.7s ease-in-out infinite alternate;
+  }
+  @keyframes pulsar {
+    from {
+      opacity: 0.45;
+    }
+  }
+  .casa[data-alvo]::after {
+    content: '';
+    position: absolute;
+    inset: 33%;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.24);
+    z-index: 2;
+    pointer-events: none;
+  }
+  .casa[data-alvo='captura']::after {
+    inset: 3%;
+    background: none;
+    border: 1.15cqw solid rgb(0 0 0 / 0.24);
+    z-index: 0;
+  }
+  @media (hover: hover) {
+    .casa[data-alvo]:hover {
+      background-image: linear-gradient(rgb(255 255 51 / 0.4) 0 0);
+    }
+  }
+
+  /* Selo no canto da casa: diz se o lance foi bom sem precisar ler o painel. */
+  .selo {
+    position: absolute;
+    top: -14%;
+    right: -14%;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 42%;
+    height: 42%;
+    border-radius: 50%;
+    background: var(--color-verde-sombra);
+    color: var(--color-texto);
+    font-family: var(--font-titulo);
+    font-size: 3.3cqw;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    box-shadow: 0 0.3cqw 0.5cqw rgb(0 0 0 / 0.4);
+    pointer-events: none;
+    animation: carimbar 0.25s var(--ease-pouso);
+  }
+  .selo > svg {
+    width: 68%;
+    height: 68%;
+    stroke-width: 3.5;
+  }
+  .selo[data-tipo='erro'],
+  .selo[data-tipo='grave'],
+  .selo[data-tipo='mate'] {
+    background: var(--color-vermelho);
+  }
+  .selo[data-tipo='duvida'] {
+    background: var(--color-ambar);
+    color: var(--color-tinta);
+  }
+  .casa:nth-child(-n + 8) > .selo {
+    top: 2%;
+  }
+  .casa:nth-child(8n) > .selo {
+    right: 2%;
+  }
+  @keyframes carimbar {
+    from {
+      opacity: 0;
+      transform: scale(0.3);
+    }
+  }
+
+  /* Barra de vantagem: quanto mais creme, melhor para as brancas. */
+  .com-vantagem {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .vantagem {
+    height: 0.6rem;
+    overflow: hidden;
+    background: var(--color-peca-preta);
+  }
+  .vantagem > div {
+    height: 100%;
+    background: var(--color-creme-claro);
+    transform: scaleX(var(--parte));
+    transform-origin: left;
+    transition: transform 0.6s var(--ease-pouso);
+  }
+  .vantagem[data-virada] > div {
+    transform-origin: right;
+  }
+  @media (width >= 40rem) {
+    .com-vantagem {
+      grid-template-columns: 1.1rem minmax(0, 1fr);
+    }
+    .vantagem {
+      height: auto;
+      border-radius: 0.2rem;
+    }
+    .vantagem > div {
+      transform: scaleY(var(--parte));
+      transform-origin: bottom;
+    }
+    .vantagem[data-virada] > div {
+      transform-origin: top;
+    }
+  }
+
+  /* Partida. Quem joga de cada lado, a escolha do adversário e o painel. */
+  .lado {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3.5rem;
+    padding-block: 0.5rem;
+  }
+  @media (width < 40rem) {
+    .tab > .lado {
+      padding-inline: 0.75rem;
+    }
+  }
+  .onde > .lado {
+    display: none;
+  }
+  .onde > h1 {
+    font-size: 1.125rem;
+    text-align: center;
+  }
+  @media (width < 56rem) {
+    .onde > h1 {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .onde > .lado {
+      display: flex;
+      min-height: 0;
+      padding: 0;
+    }
+    .em-jogo > .tab > .lado[data-quem='computador'] {
+      display: none;
+    }
+    .em-jogo > .tab > .lado {
+      min-height: 2.75rem;
+      padding-block: 0.3rem;
+    }
+    .em-jogo > .tab > .lado > .retrato {
+      width: 2rem;
+      height: 2rem;
+    }
+    /* Escolher o adversário cabe numa tela só: as coroas na fila já contam os vencidos, e o tabuleiro
+       aparece quando a partida começa. */
+    #jogar .cabeca > .placar {
+      display: none;
+    }
+    .escolhendo > .tab {
+      display: none;
+    }
+    .escolhendo > .jogo {
+      background: none;
+    }
+    .escolhendo > .jogo > .corpo {
+      padding: 0;
+    }
+    .foco .em-jogo > .jogo {
+      padding-block: 0 env(safe-area-inset-bottom);
+      background: none;
+    }
+    .em-jogo > .jogo > .corpo {
+      padding: 0.25rem 0 1rem;
+    }
+  }
+
+  .mesa > .jogo {
+    gap: 0;
+  }
+  .jogo {
+    border-radius: var(--radius-painel);
+    background: var(--painel);
+    overflow: hidden;
+  }
+  .jogo > .corpo {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1rem;
+    min-height: 0;
+    padding: 1rem;
+  }
+  @media (width >= 56rem) {
+    .mesa > .jogo {
+      grid-area: 1 / 2 / span 2;
+      align-self: stretch;
+      padding: 0;
+      border-radius: var(--radius-painel);
+    }
+    .jogo > .corpo {
+      padding: 1rem var(--folga) var(--folga);
+    }
+  }
+  /* Cartões de escolha (adversário e cor): o rádio some, a moldura verde fala por ele. */
+  fieldset > legend {
+    margin-bottom: 0.5rem;
+    font-family: var(--font-titulo);
+    font-weight: 700;
+    color: var(--color-texto);
+  }
+  .opcoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+  .escolha {
+    display: grid;
+    align-content: start;
+    gap: 0.6rem;
+    padding: 0.8rem;
+    border-radius: 0.75rem;
+    background: var(--sutil);
+    line-height: 1.35;
+    cursor: pointer;
+  }
+  /* Os seis adversários em fila, do mais fraco ao mais forte. A ficha embaixo fala de quem está marcado. */
+  .fila {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+  .fila > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+  .fila > div > span {
+    grid-column: 1 / -1;
+    font-size: 0.9375rem;
+    line-height: 1.3;
+    color: var(--color-texto-suave);
+  }
+  @media (width < 24rem) {
+    .fila > div > span {
+      font-size: 0.8125rem;
+    }
+  }
+  .rosto {
+    display: grid;
+    justify-items: center;
+    gap: 0.3rem;
+    min-width: 0;
+    padding: 0.25rem 0.25rem 0.35rem;
+    border-radius: var(--radius-item);
+    background: var(--sutil);
+    cursor: pointer;
+  }
+  .rosto > .retrato {
+    width: 100%;
+    height: auto;
+  }
+  .degrau {
+    display: grid;
+    place-items: center;
+    height: 1.1rem;
+    font-family: var(--font-titulo);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--color-texto);
+  }
+  .ficha {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem 0.9rem;
+    align-items: start;
+    margin-top: 0.9rem;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .ficha > .retrato {
+    width: 5.5rem;
+    height: 5.5rem;
+    border-radius: var(--radius-item);
+  }
+  /* A altura não muda de um adversário para outro: o que vem embaixo fica parado. */
+  .ficha > div {
+    min-height: 6.2rem;
+  }
+  .ficha .nome {
+    font-family: var(--font-titulo);
+    font-size: 1.1875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--color-texto);
+  }
+  .ficha .grau {
+    margin-bottom: 0.2rem;
+    font-weight: 600;
+    color: var(--color-texto);
+  }
+  .ficha > .apoio {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .coroas {
+    display: inline-flex;
+    flex: none;
+    color: color-mix(in srgb, var(--color-texto) 26%, transparent);
+  }
+  .coroas > svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .coroas > [data-tem] {
+    color: var(--color-amarelo);
+  }
+  .degrau .coroas > svg {
+    width: 0.85rem;
+    height: 0.85rem;
+  }
+  .premio {
+    margin-top: 0.7rem;
+    color: var(--color-texto);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .premio .coroas > svg {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .premio .coroas > [data-tem] {
+    animation: coroar 0.45s var(--ease-pouso) backwards;
+  }
+  .premio .coroas > :nth-of-type(1) {
+    animation-delay: 0.15s;
+  }
+  .premio .coroas > :nth-of-type(2) {
+    animation-delay: 0.3s;
+  }
+  .premio .coroas > :nth-of-type(3) {
+    animation-delay: 0.45s;
+  }
+  @keyframes coroar {
+    from {
+      opacity: 0;
+      transform: translateY(-10px) scale(1.5);
+    }
+  }
+  .opcoes[data-de='cor'] > .escolha {
+    min-height: 3rem;
+    padding-block: 0.35rem;
+  }
+  .escolha .cor {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-titulo);
+    font-weight: 700;
+    color: var(--color-texto);
+  }
+  .escolha .cor > .peca {
+    font-size: 2.2rem;
+  }
+  .comecar > .botao {
+    width: 100%;
+  }
+  @media (width >= 56rem) {
+    .comecar {
+      margin-top: auto;
+    }
+  }
+  :is(.escolha, .rosto):hover {
+    background: var(--sutil-forte);
+  }
+  :is(.escolha, .rosto):has(:checked) {
+    box-shadow: inset 0 0 0 3px var(--color-verde);
+  }
+  :is(.escolha, .rosto):has(:focus-visible) {
+    outline: 3px solid var(--color-amarelo);
+    outline-offset: 2px;
+  }
+  .ajuda {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .ajuda > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ajuda > summary::-webkit-details-marker {
+    display: none;
+  }
+  .ajuda > summary:hover {
+    color: var(--color-texto);
+  }
+  .ajuda > summary > svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    transition: transform 0.15s;
+  }
+  .ajuda[open] > summary > svg {
+    transform: rotate(90deg);
+  }
+  .ajuda > p + p {
+    margin-top: 0.5rem;
+  }
+  .lances {
+    position: relative;
+    height: 11rem;
+    overflow-y: auto;
+    border-radius: var(--radius-item);
+    background: var(--color-fosso);
+    font-variant-numeric: tabular-nums;
+  }
+  .lances > li {
+    display: grid;
+    grid-template-columns: 2.75rem 1fr 1fr;
+    align-items: center;
+    padding-inline: 0.75rem;
+  }
+  .lances > li:nth-child(even) {
+    background: rgb(255 255 255 / 0.05);
+  }
+  .lances button {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 0.35rem;
+    min-width: 4rem;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    border-radius: 0.25rem;
+    font-weight: 600;
+    color: var(--color-texto);
+  }
+  .lances button:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+  .lances button:focus-visible {
+    outline-offset: -3px;
+  }
+  .lances button[aria-current] {
+    background: var(--color-painel-claro);
+    box-shadow: inset 0 -3px 0 var(--color-texto-fraco);
+  }
+  .lances .nota {
+    display: grid;
+    place-items: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 50%;
+    background: var(--color-vermelho);
+    font-family: var(--font-titulo);
+    font-size: 0.8rem;
+    font-weight: 900;
+    letter-spacing: -0.05em;
+  }
+  @media (width >= 56rem) {
+    .lances {
+      flex: 1 1 0;
+      height: auto;
+      min-height: 7rem;
+    }
+  }
+  @media (width >= 56rem) and (pointer: fine) {
+    .lances button {
+      min-height: 2.1rem;
+    }
+  }
+  .navegar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+  .navegar > .botao {
+    padding: 0;
+  }
+
+  .setas {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    opacity: 0.88;
+    fill: var(--color-ambar);
+    stroke: var(--color-ambar);
+  }
+  .setas line {
+    stroke-width: 0.17;
+    stroke-linecap: round;
+  }
+  .setas [data-tom='ruim'] {
+    fill: var(--color-vermelho);
+    stroke: var(--color-vermelho);
+  }
+  .setas [data-tom='boa'] {
+    fill: var(--color-verde-sombra);
+    stroke: var(--color-verde-sombra);
+  }
+  .setas polygon {
+    stroke-width: 0.04;
+    stroke-linejoin: round;
+  }
+
+  .promocao {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgb(20 18 16 / 0.6);
+  }
+  .promocao > div {
+    width: min(100%, 23rem);
+    padding: 1rem;
+    border-radius: 1rem;
+    background: var(--color-creme-claro);
+    color: var(--color-tinta);
+    text-align: center;
+    font-weight: 600;
+  }
+  .promocao button {
+    display: grid;
+    justify-items: center;
+    min-height: 2.75rem;
+    padding: 0.4rem 0;
+    border-radius: 0.6rem;
+    font-size: 0.95rem;
+  }
+  .promocao button:hover {
+    background: var(--color-creme);
+  }
+  .promocao button:focus-visible {
+    outline-color: var(--color-tinta);
+  }
+  .promocao .peca {
+    font-size: 3.4rem;
+  }
+  .promocao .cancelar {
+    width: 100%;
+    align-content: center;
+  }
+
+  /* Fala do professor: retrato e balão. A mesma peça dá instrução, acerto e erro. */
+  .fala {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.9rem;
+  }
+  .fala > .retrato {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+  .balao {
+    position: relative;
+    display: flex;
+    flex: 1;
+    gap: 0.65rem;
+    min-width: 0;
+    min-height: 3.25rem;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-item);
+    background: var(--color-texto);
+    color: var(--color-tinta);
+    line-height: 1.5;
+  }
+  .balao::before {
+    content: '';
+    position: absolute;
+    top: 1rem;
+    left: -0.6rem;
+    width: 0.7rem;
+    height: 1.1rem;
+    background: inherit;
+    clip-path: polygon(100% 0, 0 50%, 100% 100%);
+  }
+  .balao > svg {
+    flex: none;
+    align-self: flex-start;
+    width: 1.45rem;
+    height: 1.45rem;
+    margin-top: 0.1rem;
+  }
+  .balao :focus-visible {
+    outline-color: var(--color-tinta);
+  }
+  .balao[data-tom='certo'] {
+    background: var(--color-certo);
+    color: var(--color-certo-tinta);
+  }
+  .balao[data-tom='erro'] {
+    background: var(--color-erro);
+    color: var(--color-erro-tinta);
+  }
+  .balao[data-tom='dica'] {
+    background: var(--color-dica);
+    color: var(--color-dica-tinta);
+  }
+  .balao:not([data-tom='neutro']) {
+    animation: surgir 0.25s var(--ease-pouso);
+  }
+  @keyframes surgir {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  .barra {
+    height: 0.6rem;
+    border-radius: 1rem;
+    background: var(--color-fosso);
+    overflow: hidden;
+  }
+  .barra > * {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-verde);
+    transform-origin: left;
+    transition: transform 0.5s var(--ease-pouso);
+  }
+
+  /* Dicas: a aberta no alto e o índice das seis embaixo. */
+  .botao-duplo {
+    justify-content: space-between;
+    min-height: 3.75rem;
+    text-align: left;
+  }
+  .botao-duplo small {
+    display: block;
+    margin-top: 0.1rem;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+  .dica > .base {
+    align-self: stretch;
+    justify-content: space-between;
+  }
+  .indice button {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: var(--radius-item);
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: left;
+  }
+  .indice span {
+    flex: none;
+    width: 1.1rem;
+    font-family: var(--font-titulo);
+    font-weight: 800;
+    color: var(--color-amarelo);
+  }
+  .indice button:hover {
+    background: var(--color-painel);
+  }
+  .indice [aria-current] {
+    background: var(--color-painel);
+    font-weight: 700;
+    color: var(--color-texto);
+  }
+
+  /* Os últimos sete dias, no início. */
+  .semana {
+    display: grid;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+  }
+  .semana > ol {
+    display: flex;
+    gap: 0.5rem;
+  }
+  @media (width >= 56rem) {
+    .semana > ol {
+      justify-content: center;
+    }
+  }
+  .semana li {
+    flex: 0 1 2.75rem;
+    display: grid;
+    justify-items: center;
+    gap: 0.3rem;
+    font-size: 0.875rem;
+    line-height: 1.2;
+  }
+  .semana li > span {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--painel);
+    color: var(--color-verde-tinta);
+  }
+  .semana li > span > svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    stroke-width: 3;
+  }
+  .semana [data-hoje] {
+    font-weight: 700;
+    color: var(--color-texto);
+  }
+  .semana [data-hoje] > span {
+    box-shadow: 0 0 0 2px var(--color-texto-fraco);
+  }
+  .semana [data-praticou] > span {
+    background: var(--color-verde);
+  }
+
+  /* Passeio do cavalo: trama com o progresso, no início. */
+  .passeio {
+    position: relative;
+    aspect-ratio: 1;
+    container-type: inline-size;
+  }
+  .passeio svg {
+    width: 100%;
+    height: 100%;
+  }
+  .passeio .salto {
+    --fio: var(--color-borda);
+    stroke: var(--fio);
+    stroke-width: 0.024;
+  }
+  .passeio .salto[data-feito] {
+    --fio: color-mix(in oklab, var(--color-casa), var(--color-creme) var(--t));
+    stroke-width: 0.032;
+  }
+  .passeio .salto > :first-child {
+    stroke: var(--color-fundo-escuro);
+    stroke-width: 0.3;
+  }
+  .passeio .no {
+    fill: var(--color-fundo-escuro);
+    stroke: var(--color-borda);
+    stroke-width: 0.03;
+  }
+  .passeio .no[data-feito] {
+    fill: color-mix(in oklab, var(--color-casa), var(--color-creme) var(--t));
+    stroke: none;
+  }
+  .passeio .cavaleiro {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 11.9048cqw;
+    height: 11.9048cqw;
+    display: grid;
+    place-items: center;
+    border-radius: 24%;
+    background: var(--color-amarelo);
+    font-size: 9.6cqw;
+    transition: transform 0.7s var(--ease-pouso);
+  }
+
+  /* Vitória: casas de tabuleiro caindo como papel picado. */
+  .festa {
+    position: absolute;
+    inset: 0;
+    z-index: 11;
+    overflow: hidden;
+    pointer-events: none;
+    border-radius: inherit;
+  }
+  .festa > span {
+    position: absolute;
+    top: -8%;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 0.15rem;
+    opacity: 0;
+    animation: cair 2.6s ease-in backwards;
+  }
+  @keyframes cair {
+    from {
+      opacity: 1;
+      transform: none;
+    }
+    80% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: translate(var(--vento), 46rem) rotate(var(--giro));
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    /* Zero, e não 0.01ms: qualquer duração faria até margens e espaços mudarem um quadro depois. */
+    transition-duration: 0s !important;
+  }
+}
