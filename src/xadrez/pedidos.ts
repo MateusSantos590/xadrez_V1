@@ -1,4 +1,13 @@
-import { acharMomentos, conferirLance, escolherLance, melhorLance, type Forca, type Momento, type Tropeco } from './motor'
+import {
+  acharMomentos,
+  conferirLance,
+  escolherLance,
+  melhorLance,
+  vantagem,
+  type Forca,
+  type Momento,
+  type Tropeco,
+} from './motor'
 import { criarJogo, type Color } from './regras'
 import { aconselhar, type Conselho } from './tabela'
 
@@ -9,16 +18,20 @@ export type Pedido =
   | ({ tipo: 'dica' | 'conferir' } & Partida)
   | ({ tipo: 'rever'; humano: Color } & Partida)
   | { tipo: 'final'; fen: string }
+  | { tipo: 'vantagem'; fen: string }
 export type Resposta<P extends Pedido> = P extends { tipo: 'rever' }
   ? Momento[]
   : P extends { tipo: 'conferir' }
     ? Tropeco | null
     : P extends { tipo: 'final' }
       ? Conselho
-      : string | null
+      : P extends { tipo: 'vantagem' }
+        ? number
+        : string | null
 
-export function atender(p: Pedido, aoAvancar?: (parte: number) => void): string | null | Momento[] | Tropeco | Conselho {
+export function atender(p: Pedido, aoAvancar?: (parte: number) => void): string | number | null | Momento[] | Tropeco | Conselho {
   if (p.tipo === 'final') return aconselhar(p.fen)
+  if (p.tipo === 'vantagem') return vantagem(criarJogo(p.fen))
   const jogo = criarJogo(p.inicio)
   if (p.tipo === 'rever') return acharMomentos(jogo, p.lances, p.humano, aoAvancar)
   p.lances.forEach((l) => jogo.move(l))

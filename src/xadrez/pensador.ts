@@ -1,4 +1,4 @@
-import { atender, type Pedido, type Resposta } from './pedidos'
+import type { Pedido, Resposta } from './pedidos'
 import Operario from './pensador.worker?worker'
 
 type Espera = { pedido: Pedido; ok: (r: never) => void; aoAvancar?: (parte: number) => void }
@@ -8,7 +8,11 @@ let proximo = 0
 const esperando = new Map<number, Espera>()
 
 /** Sem worker (navegador antigo ou bloqueado), faz a mesma conta aqui, depois de pintar a tela. */
-const fazerAqui = ({ pedido, ok, aoAvancar }: Espera) => void setTimeout(() => ok(atender(pedido, aoAvancar) as never), 30)
+const fazerAqui = async ({ pedido, ok, aoAvancar }: Espera) => {
+  // Só neste caso a página precisa do motor: no outro, quem o carrega é o worker.
+  const { atender } = await import('./pedidos')
+  setTimeout(() => ok(atender(pedido, aoAvancar) as never), 30)
+}
 
 function iniciar() {
   try {
@@ -22,7 +26,7 @@ function iniciar() {
     }
     operario.onerror = () => {
       operario = null
-      esperando.forEach(fazerAqui)
+      esperando.forEach((e) => void fazerAqui(e))
       esperando.clear()
     }
   } catch {
@@ -35,7 +39,7 @@ export function pensar<P extends Pedido>(pedido: P, aoAvancar?: (parte: number) 
   if (operario === undefined) iniciar()
   return new Promise<Resposta<P>>((ok) => {
     const espera = { pedido, ok: ok as (r: never) => void, aoAvancar }
-    if (!operario) return fazerAqui(espera)
+    if (!operario) return void fazerAqui(espera)
     esperando.set(++proximo, espera)
     operario.postMessage({ ...pedido, id: proximo })
   })

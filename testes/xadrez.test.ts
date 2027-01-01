@@ -58,7 +58,7 @@ describe('regras', () => {
   it('conta capturas e vantagem', () => {
     const j = criarJogo()
     for (const l of ['e4', 'd5', 'exd5', 'Qxd5', 'Nc3', 'a6', 'Nxd5']) j.move(l)
-    const { capturas, saldoBrancas } = placar(j.history({ verbose: true }), j)
+    const { capturas, saldoBrancas } = placar(j.history({ verbose: true }), j.fen())
     expect(capturas).toEqual({ w: ['q', 'p'], b: ['p'] })
     expect(saldoBrancas).toBe(9)
   })
@@ -358,6 +358,7 @@ describe('progresso', () => {
       licoes: [],
       exercicios: [],
       aberturas: [],
+      saidas: [],
       finais: [],
       jogos: [],
       coroas: {},

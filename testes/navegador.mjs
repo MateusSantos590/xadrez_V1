@@ -61,6 +61,7 @@ const { exercicio } = await carregar('/src/dados/exercicios.ts')
 const { DIFICULDADES, IDS_DE_EXERCICIOS, TEMAS } = await carregar('/src/dados/temas.ts')
 const { ABERTURAS, FINAIS } = await carregar('/src/dados/praticas.ts')
 const { LINHAS } = await carregar('/src/dados/aberturas.ts')
+const { SAIDAS } = await carregar('/src/dados/saidas.ts')
 const { METODOS } = await carregar('/src/dados/finais.ts')
 const { emFoco, lerEndereco } = await carregar('/src/estado/aba.ts')
 const { interpretar, resumo } = await carregar('/src/estado/progresso.ts')
@@ -89,7 +90,7 @@ const conferir = (ok, texto) => {
   if (!ok) falhas.push(texto)
 }
 
-async function abrir({ aba, semente, rapido, salvo, silencioso, em = navegador, ...opcoes } = {}) {
+async function abrir({ aba, semente, rapido, salvo, silencioso, fraco, em = navegador, ...opcoes } = {}) {
   const contexto = await em.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', ...opcoes })
   // As esperas do site são para dar tempo de ler. Aqui elas passam dez vezes mais depressa.
   if (rapido)
@@ -97,6 +98,7 @@ async function abrir({ aba, semente, rapido, salvo, silencioso, em = navegador, 
       const original = window.setTimeout
       window.setTimeout = (f, ms, ...resto) => original(f, ms / 10, ...resto)
     })
+  if (fraco) await contexto.addInitScript(() => Object.defineProperty(navigator, 'deviceMemory', { value: 2 }))
   if (semente)
     await contexto.addInitScript((s) => {
       // A sorte fixa não alcança o worker. Sem ele, o site faz a conta na própria página, e isso também fica testado.
@@ -1020,12 +1022,31 @@ async function aberturas() {
       .waitFor()
     conferir(explicou, `${nome}: com setas e motivos, depois de memória, com dica só quando precisa`)
     conferir((await guardado(p)).aberturas[0] === id, `${nome}: fica salva como aprendida`)
+    // O adversário sai do roteiro: a primeira situação é errada antes, as outras vão direto.
+    await area.getByRole('button', { name: 'E se ele sair do roteiro?' }).click()
+    for (const [n, saida] of SAIDAS[id].entries()) {
+      await area.locator('.foco-topo', { hasText: `${n + 1} de ${SAIDAS[id].length}` }).waitFor()
+      const j = criarJogo()
+      lances.slice(0, saida.no).forEach((l) => j.move(l.san))
+      j.move(saida.veio)
+      await area.locator('.balao', { hasText: 'O que você joga?' }).waitFor()
+      if (n === 0) {
+        const fraco = j.moves({ verbose: true }).find((l) => !saida.boas.includes(l.san) && !l.promotion)
+        await lancar(area, fraco)
+        await resultado(area, 'erro').waitFor()
+        await area.locator('[data-marca="dica"]').waitFor()
+      }
+      await lancar(area, j.move(saida.boas[0]))
+      await resultado(area, 'certo').waitFor()
+      if (n < SAIDAS[id].length - 1) await area.getByRole('button', { name: 'Próxima situação' }).click()
+    }
+    conferir((await guardado(p)).saidas[0] === id, `${nome}: responde a ${SAIDAS[id].length} saídas do roteiro`)
     await area.getByRole('button', { name: 'Jogar a partir daqui' }).click()
     await p.locator('#jogar .balao', { hasText: 'Sua partida continua' }).waitFor()
     const partida = await p.evaluate(() => JSON.parse(localStorage.getItem('xadrez-facil:partida')))
     conferir(
-      partida.humano === cor && partida.lances.length >= lances.length && partida.lances[0] === lances[0].san,
-      `${nome}: a partida começa da posição aprendida, no lugar da que estava aberta`,
+      partida.humano === cor && partida.lances[SAIDAS[id].at(-1).no] === SAIDAS[id].at(-1).veio,
+      `${nome}: a partida começa da posição treinada, no lugar da que estava aberta`,
     )
     await p.context().close()
   }
@@ -1194,6 +1215,81 @@ async function cabeNoCelular() {
       await p.context().close()
     }),
   )
+}
+
+/** Com movimento ligado: captura, peça largada no lugar errado e mate se mexem, e dá para desligar tudo. */
+async function movimento() {
+  const partida = (nivel, lances) => ({ 'xadrez-facil:partida': { humano: 'w', nivel, lances, ajudas: 0 } })
+  /** Conta as peças capturadas que passaram voando e anota o que cada animação mexe. */
+  const vigiar = (p) =>
+    p.evaluate(() => {
+      window.voos = 0
+      window.mexidos = new Set()
+      new MutationObserver((ms) => {
+        for (const m of ms) for (const n of m.addedNodes) if (n.className === 'fantasma') window.voos++
+      }).observe(document.querySelector('#jogar .tabuleiro'), { childList: true })
+      const olhar = () => {
+        for (const a of document.getAnimations())
+          for (const k of a.effect.getKeyframes()) for (const nome in k) window.mexidos.add(nome)
+        requestAnimationFrame(olhar)
+      }
+      olhar()
+    })
+  const voos = (p) => p.evaluate(() => window.voos)
+  const ligado = { reducedMotion: 'no-preference', aba: 'jogar/partida' }
+
+  const p = await abrir({ ...ligado, viewport: { width: 390, height: 844 }, salvo: partida('torre', ['e4', 'd5']) })
+  const area = p.locator('#jogar')
+  await casa(area, 'e4').waitFor()
+  await vigiar(p)
+  // Arrastar para onde não pode: a peça volta para a casa dela.
+  const [de, para] = [await casa(area, 'e4').boundingBox(), await casa(area, 'a8').boundingBox()]
+  await p.mouse.move(de.x + 20, de.y + 20)
+  await p.mouse.down()
+  await p.mouse.move(para.x + 20, para.y + 20, { steps: 4 })
+  await p.mouse.up()
+  const volta = () => casa(area, 'e4').evaluate((c) => c.querySelector('.peca').getAnimations().length)
+  const voltando = await volta()
+  await p.waitForFunction(() => !document.querySelector('#jogar [data-casa="e4"] .peca').getAnimations().length)
+  const parada = await casa(area, 'e4').evaluate((c) => getComputedStyle(c.querySelector('.peca')).transform)
+  conferir(voltando > 0 && parada === 'none', 'peça largada no lugar errado volta deslizando')
+
+  await lancar(area, { from: 'e4', to: 'd5' })
+  await p.waitForFunction(() => window.voos > 0)
+  await p.waitForFunction(() => !document.querySelector('.fantasma'))
+  const livres = ['transform', 'opacity', 'translate', 'scale', 'zIndex', 'offset', 'computedOffset', 'easing', 'composite']
+  const pesados = (await p.evaluate(() => [...window.mexidos])).filter((x) => !livres.includes(x))
+  conferir(!pesados.length, `a peça capturada sai voando, e nenhuma animação refaz a página ${pesados}`)
+  await p.context().close()
+
+  const m = await abrir({ ...ligado, salvo: partida('peao', ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6']) })
+  await lancar(m.locator('#jogar'), { from: 'h5', to: 'f7' })
+  await m.locator('#jogar [data-caiu]').waitFor()
+  const cedo = await m.getByRole('dialog', { name: /Você venceu/ }).isVisible()
+  await m.getByRole('dialog', { name: /Você venceu/ }).waitFor()
+  conferir(!cedo, 'no mate, o rei cai antes de o cartão do fim aparecer')
+  await m.context().close()
+
+  const d = await abrir({ ...ligado, aba: 'dicas', salvo: partida('torre', ['e4', 'd5']) })
+  await d.getByRole('button', { name: 'Desligar as animações' }).click()
+  await d.getByRole('button', { name: 'Ligar as animações' }).waitFor()
+  await d.reload()
+  await abrirEndereco(d, '#jogar/partida')
+  await vigiar(d)
+  await lancar(d.locator('#jogar'), { from: 'e4', to: 'd5' })
+  await casa(d.locator('#jogar'), 'd5').and(d.locator('[data-ultimo]')).waitFor()
+  conferir((await voos(d)) === 0, 'desligar as animações vale para o tabuleiro e continua valendo depois')
+  await d.context().close()
+
+  // Celular de pouca memória: a captura continua clara, e os enfeites saem sozinhos.
+  const f = await abrir({ ...ligado, aba: '', fraco: true, salvo: partida('torre', ['e4', 'd5']) })
+  await abrirEndereco(f, '#jogar/partida')
+  const enfeites = await f.evaluate(() => getComputedStyle(document.querySelector('#jogar .mesa')).animationName)
+  await vigiar(f)
+  await lancar(f.locator('#jogar'), { from: 'e4', to: 'd5' })
+  await f.waitForFunction(() => window.voos > 0 && !document.querySelector('.fantasma'))
+  conferir(enfeites === 'none', 'em celular fraco ficam só as animações do tabuleiro')
+  await f.context().close()
 }
 
 async function revisao() {
@@ -1535,6 +1631,7 @@ try {
     revisao,
     primeiraVisita,
     avisoDePerigo,
+    movimento,
     pecas,
     licoes,
     telas,

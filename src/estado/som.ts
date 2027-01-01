@@ -24,13 +24,19 @@ export function alternarSom() {
   if (ligado) tocar('lance')
 }
 
-/** Batida de madeira: um estalo de ruído filtrado sobre uma nota grave que some rápido. */
-function batida(a: AudioContext, quando: number, tom: number, volume: number) {
-  const ruido = a.createBufferSource()
+/** O estalo é o mesmo em toda batida: fabricar um por lance travava celular fraco. */
+let estalo: AudioBuffer | null = null
+function fazerEstalo(a: AudioContext) {
   const amostra = a.createBuffer(1, a.sampleRate * 0.04, a.sampleRate)
   const d = amostra.getChannelData(0)
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3
-  ruido.buffer = amostra
+  return amostra
+}
+
+/** Batida de madeira: um estalo de ruído filtrado sobre uma nota grave que some rápido. */
+function batida(a: AudioContext, quando: number, tom: number, volume: number) {
+  const ruido = a.createBufferSource()
+  ruido.buffer = estalo ??= fazerEstalo(a)
   const filtro = a.createBiquadFilter()
   filtro.type = 'bandpass'
   filtro.frequency.value = tom * 6

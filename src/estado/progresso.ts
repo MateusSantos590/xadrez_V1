@@ -15,6 +15,8 @@ export type Progresso = {
   exercicios: string[]
   /** Aberturas repetidas de memória até o fim. */
   aberturas: string[]
+  /** Aberturas em que a pessoa já respondeu a todas as saídas do roteiro. */
+  saidas: string[]
   /** Finais ganhos (ou empatados, quando era esse o pedido) contra o computador. */
   finais: string[]
   /** A primeira partida e os adversários já vencidos. */
@@ -37,7 +39,7 @@ export type Treino = {
   vistos: string[]
 }
 /** O que se conclui: também é o nome do campo em que fica guardado. */
-type Tipo = 'pecas' | 'licoes' | 'exercicios' | 'aberturas' | 'finais' | 'jogos'
+type Tipo = 'pecas' | 'licoes' | 'exercicios' | 'aberturas' | 'saidas' | 'finais' | 'jogos'
 
 export const CHAVE = 'xadrez-facil:v1'
 const VAZIO: Progresso = {
@@ -45,6 +47,7 @@ const VAZIO: Progresso = {
   licoes: [],
   exercicios: [],
   aberturas: [],
+  saidas: [],
   finais: [],
   jogos: [],
   coroas: {},
@@ -60,7 +63,7 @@ const DIAS_GUARDADOS = 60
 const ESPERA = [0, DIA, 3 * DIA, 7 * DIA, 30 * DIA]
 
 /** Uma parada do caminho. Nos exercícios, é uma série inteira: `ids` diz quais exercícios ela tem. */
-export type Parada = { id: string; nome: string; tipo: Tipo; endereco: string; ids: string[] }
+export type Parada = { id: string; nome: string; tipo: Exclude<Tipo, 'saidas'>; endereco: string; ids: string[] }
 export type Etapa = {
   nome: string
   texto: string
@@ -69,7 +72,7 @@ export type Etapa = {
   itens: Parada[]
 }
 
-const simples = (tipo: Tipo, secao: string, lista: { id: string; nome?: string; titulo?: string }[]): Parada[] =>
+const simples = (tipo: Parada['tipo'], secao: string, lista: { id: string; nome?: string; titulo?: string }[]): Parada[] =>
   lista.map((x) => ({ id: x.id, nome: x.nome ?? x.titulo!, tipo, endereco: `#${secao}/${x.id}`, ids: [x.id] }))
 const series = (dificuldade: Dificuldade, ...temas: string[]): Parada[] =>
   temas.map((id) => {
@@ -188,6 +191,7 @@ const EXISTE: Record<Tipo, string[]> = {
   licoes: ids(LICOES),
   exercicios: IDS_DE_EXERCICIOS,
   aberturas: ids(ABERTURAS),
+  saidas: ids(ABERTURAS),
   finais: ids(FINAIS),
   jogos: ['primeira-partida', ...ids(NIVEIS)],
 }

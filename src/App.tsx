@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { CartaoGlossario } from './componentes/Texto'
-import { emFoco, irAoTitulo, useLugar, type Aba } from './estado/aba'
+import { ABAS, emFoco, irAoTitulo, useLugar, type Aba } from './estado/aba'
 import { useVersaoDaPartida } from './estado/partida'
 import { MENU } from './secoes/abas'
 import { Cabecalho } from './secoes/Cabecalho'
@@ -35,6 +35,15 @@ export function App() {
   if (aba === 'jogar' && !jogou) setJogou(true)
 
   useLayoutEffect(() => void document.documentElement.toggleAttribute('data-foco', foco), [foco])
+
+  // O título da tela nova entra pelo lado em que a aba dela está no menu. A variável fica no próprio título: em um
+  // elemento de cima, ela faria o navegador recalcular o estilo da página inteira.
+  const abaAnterior = useRef(aba)
+  useLayoutEffect(() => {
+    const rumo = Math.sign(ABAS.indexOf(aba) - ABAS.indexOf(abaAnterior.current))
+    abaAnterior.current = aba
+    if (rumo) document.getElementById(`t-${aba}`)?.parentElement?.style.setProperty('--rumo', String(rumo))
+  }, [aba])
 
   const anterior = useRef(aba + tarefa)
   useEffect(() => {

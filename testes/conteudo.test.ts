@@ -4,7 +4,7 @@ import { DICAS } from '../src/dados/dicas'
 import { exercicio, type Exercicio } from '../src/dados/exercicios'
 import { METODOS } from '../src/dados/finais'
 import { GLOSSARIO } from '../src/dados/glossario'
-import { LICOES } from '../src/dados/licoes'
+import { ABERTURAS, LICOES } from '../src/dados/licoes'
 import { ESPECIAIS, PECAS_LICOES } from '../src/dados/pecas'
 import { REVISAO } from '../src/dados/revisao'
 import { IDS_DE_EXERCICIOS, TEMAS } from '../src/dados/temas'
@@ -59,6 +59,18 @@ describe('desafios', () => {
     expect(new Set(mates.map((m) => m.slice(0, 4))).size, id).toBe(1)
   })
 
+  it('os cartões de abertura seguem as sequências da lição', () => {
+    const passos = Object.values(ABERTURAS).flatMap((lances) => {
+      const jogo = criarJogo()
+      return lances.map((san) => {
+        const l = jogo.move(san)
+        return `${l.before} ${l.from}${l.to}`
+      })
+    })
+    const cartoes = REVISAO.filter((r) => r.depoisDe === 'aberturas')
+    expect(cartoes.length).toBe(6)
+    for (const c of cartoes) expect(passos).toContain(`${c.fen} ${c.solucao[0]}`)
+  })
   it('a revisão de peças tem uma única captura possível', () => {
     for (const d of REVISAO.filter((r) => r.instrucao.startsWith('Capture'))) {
       const capturas = criarJogo(d.fen).moves({ verbose: true }).filter((l) => l.captured).map(uci)

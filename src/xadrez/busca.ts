@@ -100,7 +100,7 @@ ROQUE[0x00] = 15 & ~8
 ROQUE[0x07] = 15 & ~4
 ROQUE[0x04] = 15 & ~12
 
-const numero = (casa: string) => (8 - +casa[1]) * 16 + casa.charCodeAt(0) - 97
+export const numero = (casa: string) => (8 - +casa[1]) * 16 + casa.charCodeAt(0) - 97
 
 /** Um lance em um número só: casa de saída, casa de chegada e peça da promoção. */
 export const codificar = (de: string, para: string, promocao?: string) =>
@@ -108,12 +108,12 @@ export const codificar = (de: string, para: string, promocao?: string) =>
 export class TempoEsgotado extends Error {}
 
 export class Posicao {
-  private casas = new Int8Array(128)
+  readonly casas = new Int8Array(128)
   /** 1 para as brancas, -1 para as pretas. */
   private vez = 1
   private roques = 0
   private passagem = -1
-  private reis = [0, 0]
+  readonly reis = [0, 0]
   private pilha: number[] = []
   private nos = 0
   private prazo = Infinity
@@ -196,7 +196,7 @@ export class Posicao {
   }
 
   /** Alguma peça da cor `por` alcança esta casa? */
-  private atacada(casa: number, por: number): boolean {
+  atacada(casa: number, por: number): boolean {
     const { casas } = this
     for (const d of [15 * por, 17 * por]) if (!((casa + d) & 0x88) && casas[casa + d] === por) return true
     for (const d of PULOS_CAVALO) if (!((casa + d) & 0x88) && casas[casa + d] === 2 * por) return true
@@ -214,6 +214,20 @@ export class Posicao {
       }
     }
     return false
+  }
+
+  /** Casas que a peça em `casa` alcança, ocupadas ou não, sem olhar de quem é a peça de lá. */
+  alcance(casa: number): number[] {
+    const { casas } = this
+    const tipo = Math.abs(casas[casa])
+    if (tipo === 1) return [casa - 15 * casas[casa], casa - 17 * casas[casa]].filter((x) => !(x & 0x88))
+    const saida: number[] = []
+    for (const d of PASSOS[tipo])
+      for (let c = casa + d; !(c & 0x88); c += d) {
+        saida.push(c)
+        if (casas[c] || tipo === 2 || tipo === 6) break
+      }
+    return saida
   }
 
   private emXeque = () => this.atacada(this.reis[this.vez > 0 ? 0 : 1], -this.vez)

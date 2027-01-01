@@ -58,7 +58,7 @@ function Lista({ parte }: { parte: Parte }) {
         {
           {
             golpes: 'Posições de partidas de verdade. Em cada uma, ache o melhor lance.',
-            aberturas: 'Aprenda a sequência com setas e depois repita de memória.',
+            aberturas: 'Aprenda com setas, repita de memória e treine para quando o adversário jogar outra coisa.',
             finais: 'Poucas peças, contra um computador que se defende bem.',
           }[parte]
         }
@@ -143,7 +143,7 @@ function Golpes() {
 }
 
 function Aberturas() {
-  const { aberturas: feitas } = useProgresso()
+  const { aberturas: feitas, saidas } = useProgresso()
   const sugerida = ABERTURAS.find((a) => !feitas.includes(a.id))
   const lado = (titulo: string, texto: string, lista: typeof ABERTURAS) => (
     <section aria-label={titulo}>
@@ -157,6 +157,9 @@ function Aberturas() {
               figura={<Posicao fen={a.fen} virado={a.cor === 'b'} />}
               nome={a.nome}
               texto={a.frase}
+              detalhe={
+                feitas.includes(a.id) && (saidas.includes(a.id) ? 'E fora do roteiro também' : 'Falta treinar fora do roteiro')
+              }
               feita={feitas.includes(a.id)}
               atual={a === sugerida && 'Começar'}
             />

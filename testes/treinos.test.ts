@@ -1,6 +1,7 @@
 /** O banco de posições, as aberturas, os finais e o treino do dia. */
 import { describe, expect, it } from 'vitest'
 import { LINHAS } from '../src/dados/aberturas'
+import { SAIDAS } from '../src/dados/saidas'
 import { BANCO, MISTO } from '../src/dados/banco'
 import { exercicio, semAviso } from '../src/dados/exercicios'
 import { AGUENTAR, METODOS } from '../src/dados/finais'
@@ -11,6 +12,7 @@ import { DEGRAUS, POR_DEGRAU, degrauDe, depoisDoTreino, interpretar, sortearTrei
 import { castigo } from '../src/xadrez/explicar'
 import { alvosDe, oposta, porQueEMate, quemCrava, quemDaXeque, saldo, saldoDaTroca, setasDoGolpe } from '../src/xadrez/golpes'
 import { criarJogo, type Move, type Square } from '../src/xadrez/regras'
+import { analisar } from '../src/xadrez/motor'
 import { aconselhar, faltam } from '../src/xadrez/tabela'
 
 const separar = (l: string) => ({ from: l.slice(0, 2), to: l.slice(2, 4), promotion: l[4] })
@@ -162,6 +164,25 @@ describe('aberturas', () => {
       expect(passadas).toContain(a.fen.split(' ')[0])
     },
   )
+})
+
+describe('fora do roteiro', () => {
+  it.each(ABERTURAS.map((a) => [a.nome, a] as const))('%s: saídas possíveis, e nenhuma resposta ensinada perde peça', (_, a) => {
+    const saidas = SAIDAS[a.id]
+    expect(saidas.length).toBeGreaterThanOrEqual(4)
+    for (const s of saidas) {
+      const jogo = criarJogo()
+      LINHAS[a.id].lances.slice(0, s.no).forEach(([san]) => jogo.move(san))
+      expect(jogo.turn(), `${s.no} ${s.veio}`).toBe(oposta(a.cor))
+      expect(s.veio).not.toBe(LINHAS[a.id].lances[s.no][0])
+      jogo.move(s.veio)
+      expect(s.vezes).toBeGreaterThan(0)
+      expect(new Set(s.boas).size).toBe(s.boas.length)
+      // Um gambito pode custar um peão por uns lances; uma peça, nunca.
+      const notas = new Map(analisar(jogo, 3, 1e9, 400).map((x) => [x.san, x.nota]))
+      for (const san of s.boas) expect(notas.get(san), `${s.veio} ${san}`).toBeGreaterThan(-200)
+    }
+  })
 })
 
 describe('finais contra o computador', () => {

@@ -7,20 +7,18 @@ import { Tabuleiro, type Marca } from '../componentes/Tabuleiro'
 import { Texto } from '../componentes/Texto'
 import { LINHAS } from '../dados/aberturas'
 import { ABERTURAS } from '../dados/praticas'
-import { PARTIDA } from '../estado/aba'
+import { PARTIDA, irAoTitulo } from '../estado/aba'
 import { lerPartida, trocarPartida } from '../estado/partida'
 import { concluir, proximoNivel, useProgresso } from '../estado/progresso'
 import { tocar } from '../estado/som'
+import { ForaDoRoteiro } from './ForaDoRoteiro'
 import { porQueEIlegal } from '../xadrez/explicar'
-import { criarJogo, descreverLance, sanPt, type Move, type Square } from '../xadrez/regras'
+import { criarJogo, falar, sanPt, type Move, type Square } from '../xadrez/regras'
 
 /** Tempo para ver o próprio lance antes da resposta. */
 const RESPOSTA_MS = 900
 
-type Fase = 'aprender' | 'memoria' | 'fim'
-
-/** "Cavalo de g1 para f3", sem o aviso de xeque no fim. */
-const falar = (l: Move) => descreverLance(l).replace(/\. Xeque.*$/, '')
+type Fase = 'aprender' | 'memoria' | 'fim' | 'saidas'
 
 /** Aprende a sequência com setas e explicação, e depois repete de memória: lembrar fixa mais do que rever. */
 export function Abertura({ id }: { id: string }) {
@@ -49,7 +47,7 @@ export function Abertura({ id }: { id: string }) {
   const fen = erro?.after ?? esperado?.before ?? anterior!.after
 
   useEffect(() => {
-    if (fase === 'fim' || minhaVez || !esperado) return
+    if (fase === 'fim' || fase === 'saidas' || minhaVez || !esperado) return
     const t = setTimeout(
       () => {
         setN(n + 1)
@@ -128,6 +126,41 @@ export function Abertura({ id }: { id: string }) {
   const mostrarSeta = minhaVez && !erro && (fase === 'aprender' || ajuda >= 2)
   const feitas = jogadas.slice(0, n).filter((l) => l.color === cor).length
 
+  const jogarDaqui = (sequencia: string[], classe = 'botao-verde') => (
+    <button
+      type="button"
+      className={`botao ${classe}`}
+      onClick={() => {
+        trocarPartida({ humano: cor, nivel: proximoNivel(progresso), lances: sequencia, ajudas: 0 })
+        location.hash = PARTIDA
+      }}
+    >
+      Jogar a partir daqui
+      {classe && <ArrowRight aria-hidden />}
+    </button>
+  )
+  const avisoDaTroca = !!lerPartida()?.lances.length && (
+    <p className="w-full">A partida que você deixou aberta será trocada por esta.</p>
+  )
+  const sair = (
+    <a href="#exercicios/aberturas" className="botao botao-liso">
+      Outra abertura
+    </a>
+  )
+
+  if (fase === 'saidas')
+    return (
+      <ForaDoRoteiro
+        id={id}
+        fim={(sequencia) => (
+          <>
+            {jogarDaqui(sequencia)}
+            {sair}
+            {avisoDaTroca}
+          </>
+        )}
+      />
+    )
   return (
     <>
       <BarraFoco aba="exercicios">
@@ -140,7 +173,7 @@ export function Abertura({ id }: { id: string }) {
         topo={
           <Enunciado titulo={{ aba: 'exercicios', nome, texto: n < 2 && fase === 'aprender' ? <p>{ideia}</p> : undefined }} vivo>
             {fase === 'fim' ? (
-              'A abertura termina aqui. Daqui em diante, quem joga com um plano já sai na frente.'
+              'Você decorou a sequência. Só que o adversário nem sempre vai colaborar: treine as saídas mais comuns dele.'
             ) : aprendeu ? (
               'Você viu a sequência inteira. Agora faça sem as setas: tentar lembrar fixa mais do que rever.'
             ) : fase === 'memoria' ? (
@@ -211,21 +244,23 @@ export function Abertura({ id }: { id: string }) {
                 type="button"
                 className="botao botao-verde"
                 onClick={() => {
-                  trocarPartida({ humano: cor, nivel: proximoNivel(progresso), lances: jogadas.map((l) => l.san), ajudas: 0 })
-                  location.hash = PARTIDA
+                  setFase('saidas')
+                  irAoTitulo('exercicios')
                 }}
               >
-                Jogar a partir daqui
+                E se ele sair do roteiro?
                 <ArrowRight aria-hidden />
               </button>
+              {jogarDaqui(
+                jogadas.map((l) => l.san),
+                '',
+              )}
               <button type="button" className="botao botao-liso" onClick={() => recomecar('memoria')}>
                 <RotateCcw aria-hidden />
                 Repetir
               </button>
-              <a href="#exercicios/aberturas" className="botao botao-liso">
-                Outra abertura
-              </a>
-              {!!lerPartida()?.lances.length && <p className="w-full">A partida que você deixou aberta será trocada por esta.</p>}
+              {sair}
+              {avisoDaTroca}
             </>
           ) : aprendeu ? (
             <>
@@ -250,9 +285,14 @@ export function Abertura({ id }: { id: string }) {
             </>
           ) : (
             progresso.aberturas.includes(id) && (
-              <button type="button" className="botao" onClick={() => recomecar('memoria')}>
-                Ir direto para a memória
-              </button>
+              <>
+                <button type="button" className="botao" onClick={() => recomecar('memoria')}>
+                  Ir direto para a memória
+                </button>
+                <button type="button" className="botao botao-liso" onClick={() => setFase('saidas')}>
+                  Fora do roteiro
+                </button>
+              </>
             )
           )
         }

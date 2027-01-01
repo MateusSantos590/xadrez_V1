@@ -1,5 +1,5 @@
 import { BookOpen, Check, ChevronDown, Flag } from 'lucide-react'
-import type { CSSProperties, ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Peca } from '../componentes/Peca'
 import { Retrato } from '../componentes/Retrato'
 import { LICOES } from '../dados/licoes'
@@ -66,74 +66,100 @@ export function Caminho() {
   return (
     <div className="caminho">
       {CAMINHO.map((etapa) => {
-        const feitas = etapa.itens.filter((x) => estaFeita(progresso, x)).length
-        const total = etapa.itens.length
         const daVez = proxima?.etapa === etapa
         return (
           // A chave refaz a etapa quando ela passa a ser (ou deixa de ser) a da vez: aí abre ou fecha sozinha.
-          <details
+          <UmaEtapa
             key={`${etapa.nome}-${daVez}`}
-            className="etapa"
-            open={daVez}
-            style={{ '--cor': COR[etapa.secao] } as CSSProperties}
-          >
-            <summary>
-              <span className="emblema">{feitas === total ? <Check aria-hidden /> : MENU[etapa.secao].icone}</span>
-              <span className="min-w-0">
-                <h2>{etapa.nome}</h2>
-                <span>{etapa.texto}</span>
-              </span>
-              <span className="conta">
-                {feitas} de {total}
-              </span>
-              <ChevronDown aria-hidden />
-            </summary>
-            <ol>
-              {etapa.itens.map((x, n) => {
-                const feita = estaFeita(progresso, x)
-                const atual = daVez && proxima?.id === x.id
-                const { figura, texto } = mostrar(x, progresso)
-                return (
-                  <li key={x.id} style={{ '--x': DESVIO[n] } as CSSProperties}>
-                    {n > 0 && (
-                      <svg
-                        viewBox="0 0 2 1"
-                        preserveAspectRatio="none"
-                        aria-hidden="true"
-                        className="trecho"
-                        data-feito={estaFeita(progresso, etapa.itens[n - 1]) || undefined}
-                      >
-                        <path d={`M${DESVIO[n - 1]} 0C${DESVIO[n - 1]} .5 ${DESVIO[n]} .5 ${DESVIO[n]} 1`} />
-                      </svg>
-                    )}
-                    <a
-                      href={aondeIr(progresso, x)}
-                      className="parada"
-                      data-feita={feita || undefined}
-                      data-atual={atual || undefined}
-                    >
-                      <span className="casa-do-caminho">
-                        {figura}
-                        {feita && (
-                          <span className="selo-feita">
-                            <Check aria-hidden />
-                          </span>
-                        )}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="nome">{x.nome}</span>
-                        {atual && <span className="agora">Agora</span>}
-                        <span className="sr-only">{feita ? ' Concluída.' : ''}</span>
-                        <span className="texto">{texto}</span>
-                      </span>
-                    </a>
-                  </li>
-                )
-              })}
-            </ol>
-          </details>
+            etapa={etapa}
+            progresso={progresso}
+            atual={daVez ? proxima?.id : undefined}
+            daVez={daVez}
+          />
         )
       })}
     </div>
+  )
+}
+
+function UmaEtapa({
+  etapa,
+  progresso,
+  atual: idAtual,
+  daVez,
+}: {
+  etapa: Etapa
+  progresso: Progresso
+  atual?: string
+  daVez: boolean
+}) {
+  // As paradas de uma etapa fechada só entram na página quando alguém a abre: são centenas de elementos a menos.
+  const [abriu, setAbriu] = useState(daVez)
+  const feitas = etapa.itens.filter((x) => estaFeita(progresso, x)).length
+  const total = etapa.itens.length
+  return (
+    <details
+      className="etapa"
+      open={daVez}
+      onToggle={(e) => e.currentTarget.open && setAbriu(true)}
+      style={{ '--cor': COR[etapa.secao] } as CSSProperties}
+    >
+      <summary>
+        <span className="emblema">{feitas === total ? <Check aria-hidden /> : MENU[etapa.secao].icone}</span>
+        <span className="min-w-0">
+          <h2>{etapa.nome}</h2>
+          <span>{etapa.texto}</span>
+        </span>
+        <span className="conta">
+          {feitas} de {total}
+        </span>
+        <ChevronDown aria-hidden />
+      </summary>
+      {abriu && (
+        <ol>
+          {etapa.itens.map((x, n) => {
+            const feita = estaFeita(progresso, x)
+            const atual = idAtual === x.id
+            const { figura, texto } = mostrar(x, progresso)
+            return (
+              <li key={x.id} style={{ '--x': DESVIO[n] } as CSSProperties}>
+                {n > 0 && (
+                  <svg
+                    viewBox="0 0 2 1"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    className="trecho"
+                    data-feito={estaFeita(progresso, etapa.itens[n - 1]) || undefined}
+                  >
+                    <path d={`M${DESVIO[n - 1]} 0C${DESVIO[n - 1]} .5 ${DESVIO[n]} .5 ${DESVIO[n]} 1`} />
+                  </svg>
+                )}
+                <a
+                  href={aondeIr(progresso, x)}
+                  className="parada"
+                  data-feita={feita || undefined}
+                  data-atual={atual || undefined}
+                >
+                  <span className="casa-do-caminho">
+                    {figura}
+                    {feita && (
+                      <span className="selo-feita">
+                        <Check aria-hidden />
+                      </span>
+                    )}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="nome">{x.nome}</span>
+                    {atual && <span className="agora">Agora</span>}
+                    <span className="sr-only">{feita ? ' Concluída.' : ''}</span>
+                    <span className="texto">{texto}</span>
+                  </span>
+                </a>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </details>
   )
 }
