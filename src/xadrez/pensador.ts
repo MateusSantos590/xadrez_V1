@@ -1,6 +1,5 @@
-import type { Pedido, Resposta } from './pedidos'
-import { atender } from './pedidos'
-import Operario from './pensador.worker?worker&inline'
+import { atender, type Pedido, type Resposta } from './pedidos'
+import Operario from './pensador.worker?worker'
 
 type Espera = { pedido: Pedido; ok: (r: never) => void; aoAvancar?: (parte: number) => void }
 

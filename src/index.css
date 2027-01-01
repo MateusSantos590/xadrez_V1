@@ -100,6 +100,10 @@
     scrollbar-color: var(--color-borda) var(--color-fundo-escuro);
     -webkit-text-size-adjust: 100%;
   }
+  /* Quem já tem algo salvo não vê a primeira visita piscar: a tela certa entra assim que o código chega. */
+  html[data-espera] #raiz {
+    visibility: hidden;
+  }
   body {
     background: var(--color-fundo);
     color: var(--color-texto-suave);

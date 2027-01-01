@@ -14,6 +14,7 @@ export const useSom = () =>
       return () => ouvintes.delete(f)
     },
     () => ligado,
+    () => true,
   )
 
 export function alternarSom() {

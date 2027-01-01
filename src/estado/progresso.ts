@@ -156,6 +156,7 @@ export const useProgresso = () =>
       return () => ouvintes.delete(f)
     },
     () => atual,
+    () => VAZIO,
   )
 
 /** Data no relógio da pessoa: à meia-noite dela, o dia vira. */

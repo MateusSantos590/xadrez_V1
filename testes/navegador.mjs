@@ -1,25 +1,53 @@
 /**
  * Teste de ponta a ponta: abre o site já compilado e usa como um aluno usaria.
  * Precisa do Playwright (npm i -D playwright && npx playwright install chromium).
- * Uso: npm run build && npm run test:e2e
+ * Uso: npm run build && npm run build:arquivo && npm run test:e2e
  * Para rodar só algumas cenas: "-- cenas menu,licoes". Para rodar em partes: acrescente "-- jogos" (partidas completas), "-- temas" (os exercícios) ou "-- cenas" (o resto).
  */
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import http from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createServer } from 'vite'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const ARQUIVO = resolve(raiz, 'dist/index.html')
-// Por http, como na internet. Lendo do disco, o perfil temporário do teste às vezes recarrega com o localStorage vazio.
-const pagina = await readFile(ARQUIVO)
-const servidor = http.createServer((_, r) => r.setHeader('content-type', 'text/html; charset=utf-8').end(pagina))
-await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto))
-const URL_SITE = `http://127.0.0.1:${servidor.address().port}/`
+const ARQUIVO = resolve(raiz, 'dist-arquivo/index.html')
+
+// Imita o GitHub Pages: uma subpasta, por http. ALVO=dist-arquivo roda as mesmas cenas na versão de um arquivo só.
+const ALVO = resolve(raiz, process.env.ALVO ?? 'dist')
+const PASTA = '/xadrez_V1/'
+const TIPOS = {
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript',
+  woff2: 'font/woff2',
+  png: 'image/png',
+  webmanifest: 'application/manifest+json',
+}
+const arquivos = new Map()
+for (const f of await readdir(ALVO, { recursive: true, withFileTypes: true }))
+  if (f.isFile()) {
+    const caminho = join(f.parentPath, f.name)
+    arquivos.set(PASTA + relative(ALVO, caminho), await readFile(caminho))
+  }
+/** Troca um arquivo só para quem pedir: serve para simular uma versão nova do site. */
+const servir = (trocas = {}) =>
+  new Promise((pronto) => {
+    const s = http.createServer((pedido, r) => {
+      const { pathname } = new URL(pedido.url, 'http://local')
+      const nome = pathname === PASTA ? `${PASTA}index.html` : pathname
+      const conteudo = trocas[nome] ?? arquivos.get(nome)
+      if (!conteudo) return r.writeHead(404).end()
+      r.setHeader('content-type', TIPOS[nome.split('.').at(-1)] ?? 'application/octet-stream')
+      r.setHeader('cache-control', 'max-age=600').end(conteudo)
+    })
+    s.listen(0, '127.0.0.1', () => pronto(s))
+  })
+const enderecoDe = (s) => `http://127.0.0.1:${s.address().port}${PASTA}`
+const servidor = await servir()
+const URL_SITE = enderecoDe(servidor)
 
 // Usa os próprios dados e o motor do site para saber o que esperar.
 const vite = await createServer({
@@ -448,6 +476,118 @@ async function abertoDoDisco() {
   } finally {
     await rm(perfil, { recursive: true, force: true })
   }
+}
+
+/** A primeira visita aparece antes de o código chegar; quem já tem algo salvo não pode vê-la piscar. */
+async function primeiraTela() {
+  const semCodigo = (p) => p.route('**/*.js', (r) => r.abort())
+  const contexto = await navegador.newContext({ viewport: { width: 390, height: 844 } })
+  const p = await contexto.newPage()
+  await semCodigo(p)
+  await p.goto(URL_SITE)
+  conferir(
+    (await p.getByRole('heading', { name: 'Aprenda xadrez jogando, do zero.' }).isVisible()) &&
+      (await p.locator('#inicio .tabuleiro [data-casa]').count()) === 64,
+    'a primeira tela vem desenhada na página, antes do código',
+  )
+  await p.evaluate(() => localStorage.setItem('xadrez-facil:som', 'true'))
+  await p.reload()
+  const escondida = !(await p.locator('#inicio h1').isVisible())
+  await p.evaluate(() => localStorage.clear())
+  await p.goto('about:blank')
+  await p.goto(`${URL_SITE}#jogar`)
+  conferir(
+    escondida && !(await p.locator('#inicio h1').isVisible()),
+    'quem volta ou abre outra tela não vê a primeira visita piscar',
+  )
+  await contexto.close()
+
+  // Assumir a tela pronta não pode trocar o que já está nela (o React avisa no console, e isso derruba o teste).
+  const q = await abrir({ viewport: { width: 390, height: 844 } })
+  // O cavalo de f3 já começa selecionado.
+  await casa(q.locator('#inicio'), 'e5').click()
+  await q.locator('#inicio .legenda', { hasText: /vez das pretas|ver aonde ela pode ir/ }).waitFor()
+  conferir(true, 'o tabuleiro da primeira tela funciona assim que o código chega')
+  await q.context().close()
+}
+
+/** Depois da primeira visita, tudo precisa funcionar no avião. Uma versão nova entra sem quebrar a antiga. */
+async function semInternet() {
+  const contexto = await navegador.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
+  const trocas = {}
+  const s = await servir(trocas)
+  const p = await contexto.newPage()
+  p.on('pageerror', (e) => conferir(false, `sem internet: ${e.message}`))
+  await p.goto(enderecoDe(s))
+  await p.evaluate(() => navigator.serviceWorker.ready)
+  await p.waitForFunction(() => navigator.serviceWorker.controller)
+  s.close()
+  s.closeAllConnections()
+  await p.reload()
+  const area = p.locator('#jogar')
+  await p.locator('.menu').getByRole('link', { name: 'Jogar' }).click()
+  await area.getByRole('button', { name: 'Começar partida' }).click()
+  await lancar(area, 'e2e4')
+  await area.locator('.balao', { hasText: 'O computador jogou' }).waitFor()
+  await p.evaluate(() => document.fonts.ready)
+  conferir(
+    await p.evaluate(() => document.fonts.check('16px Inter') && document.fonts.check('800 20px Montserrat')),
+    'sem internet: o site abre, as letras aparecem e o computador joga',
+  )
+
+  // Volta a internet com uma versão nova no ar.
+  const nova = (nome, de, para) => (trocas[PASTA + nome] = Buffer.from(String(arquivos.get(PASTA + nome)).replace(de, para)))
+  nova('index.html', '<html lang="pt-BR">', '<html lang="pt-BR" data-versao="nova">')
+  nova('sw.js', "PREFIXO + '", "PREFIXO + 'nova-")
+  nova('sw.js', 'PREFIXO + "', 'PREFIXO + "nova-')
+  const { port } = new URL(p.url())
+  await new Promise((ok) => s.listen(+port, '127.0.0.1', ok))
+  await p.reload()
+  await area.locator('.balao', { hasText: 'Sua partida continua' }).waitFor()
+  conferir(
+    await p.evaluate(() => document.documentElement.dataset.versao === 'nova'),
+    'versão nova no ar: recarregar já mostra, e a partida continua',
+  )
+  await p.evaluate(async () => {
+    const r = await navigator.serviceWorker.getRegistration()
+    await r.update()
+  })
+  await p.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting)
+  await p.close()
+  const q = await contexto.newPage()
+  await q.goto(enderecoDe(s))
+  await q.waitForFunction(async () => {
+    const gavetas = await caches.keys()
+    return gavetas.length === 1 && gavetas[0].includes('nova-')
+  })
+  conferir(true, 'com as abas fechadas, a versão nova assume e a antiga sai do aparelho')
+  await contexto.close()
+  s.closeAllConnections()
+  s.close()
+}
+
+/** O que o celular precisa para instalar o site, e o que o link mostra quando alguém compartilha. */
+async function instalar() {
+  const p = await abrir()
+  const manifesto = JSON.parse(arquivos.get(`${PASTA}site.webmanifest`))
+  const pedidos = [
+    ...manifesto.icons.map((i) => [i.src, i.sizes]),
+    [await p.locator('link[rel=apple-touch-icon]').getAttribute('href'), '180x180'],
+    ['./icones/previa.png', '1200x630'],
+  ]
+  const errados = await p.evaluate(async (pedidos) => {
+    const medir = (src) =>
+      new Promise((ok) => {
+        const i = new Image()
+        i.onload = () => ok(`${i.naturalWidth}x${i.naturalHeight}`)
+        i.onerror = () => ok('faltando')
+        i.src = src
+      })
+    const medidas = await Promise.all(pedidos.map(([src]) => medir(src)))
+    return pedidos.flatMap(([src, certo], n) => (medidas[n] === certo ? [] : [`${src} ${medidas[n]}`]))
+  }, pedidos)
+  conferir(!errados.length, `ícones de instalação e prévia do link no tamanho certo ${errados.join(' ')}`)
+  await p.context().close()
 }
 
 /** A política de segurança precisa estar na página pronta e barrar o que não é do site. */
@@ -1090,6 +1230,7 @@ try {
     pausaDoProfessor,
     niveis,
     abertoDoDisco,
+    ...(process.env.ALVO ? [] : [primeiraTela, semInternet, instalar]),
     seguranca,
     acessibilidade,
     exercicios,
